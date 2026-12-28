@@ -21,6 +21,20 @@ import type { Ranked } from './statistics'
 import type { Research, Group, Lang } from './types'
 import './overview.css'
 
+type LangFilter = 'all' | Lang
+type SortKey = 'vs' | 'quality' | 'gameG2' | 'codeVs' | 'codePass' | 'svgVs'
+
+interface TrackSummary {
+  gameG2: number | null
+  codeVs: number | null
+  codePass: number | null
+  codeFams: string | null
+  svgVs: number | null
+  svgLegal: number | null
+}
+
+type BoardRow = Ranked & TrackSummary
+
 function Wave() {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -58,7 +72,6 @@ function Wave() {
       line(17, 82, 555, 82)
       ctx.setLineDash([])
       ctx.fillStyle = blue
-      // A twisted sheet of sample points, purely illustrative.
       for (let i = 0; i < 149; i++) {
         const u = i / 148
         for (let j = 0; j < 39; j++) {
@@ -112,89 +125,237 @@ function Help({ children, title }: { children: ReactNode; title: string }) {
     </span>
   )
 }
-const digits = [0, 0.25, 0.5, 0.75, 1]
-const pct = (v: number) => (v * 100).toFixed(0) + '%'
-function RankChart({
+
+const pct = (v: number) => (v * 100).toFixed(1) + '%'
+const pct0 = (v: number) => (v * 100).toFixed(0) + '%'
+
+function clampPct(v: number, min: number, max: number) {
+  if (max <= min) return 100
+  return Math.max(4, Math.min(100, ((v - min) / (max - min)) * 100))
+}
+
+function buildTrackMap(tracks: Research['metrics']['tracks']): Map<string, TrackSummary> {
+  const map = new Map<string, TrackSummary>()
+  const ensure = (id: string) => {
+    if (!map.has(id)) {
+      map.set(id, {
+        gameG2: null,
+        codeVs: null,
+        codePass: null,
+        codeFams: null,
+        svgVs: null,
+        svgLegal: null,
+      })
+    }
+    return map.get(id)!
+  }
+  if (tracks?.game) {
+    for (const g of tracks.game.groups) {
+      if (g.prompt_id === 'G2' && g.normalized_entropy !== null) {
+        ensure(g.model_key).gameG2 = g.normalized_entropy
+      }
+    }
+  }
+  if (tracks?.code) {
+    const byModel = new Map<string, typeof tracks.code.groups>()
+    for (const g of tracks.code.groups) {
+      if (!byModel.has(g.model_key)) byModel.set(g.model_key, [])
+      byModel.get(g.model_key)!.push(g)
+    }
+    for (const [id, gs] of byModel) {
+      const sorted = [...gs].sort((a, b) => a.prompt_id.localeCompare(b.prompt_id, 'en'))
+      const avs = sorted
+        .map((g) => g.algorithmic_vendi_score)
+        .filter((v): v is number => v !== null)
+      const entry = ensure(id)
+      entry.codeVs = avs.length ? avg(avs) : null
+      entry.codePass = avg(sorted.map((g) => g.pass_at_1))
+      entry.codeFams = sorted.map((g) => g.distinct_families).join('/')
+    }
+  }
+  if (tracks?.svg) {
+    const byModel = new Map<string, typeof tracks.svg.groups>()
+    for (const g of tracks.svg.groups) {
+      if (!byModel.has(g.model_key)) byModel.set(g.model_key, [])
+      byModel.get(g.model_key)!.push(g)
+    }
+    for (const [id, gs] of byModel) {
+      const vvs = gs.map((g) => g.visual_vendi_score).filter((v): v is number => v !== null)
+      const entry = ensure(id)
+      entry.svgVs = vvs.length ? avg(vvs) : null
+      entry.svgLegal = avg(gs.map((g) => g.legal_rate))
+    }
+  }
+  return map
+}
+
+function AALeaderboard({
   rows,
+  sortBy,
+  setSortBy,
   active,
   choose,
   inspect,
+  hasTracks,
 }: {
-  rows: Ranked[]
+  rows: BoardRow[]
+  sortBy: SortKey
+  setSortBy: (k: SortKey) => void
   active: string
   choose: (id: string) => void
-  inspect: (m: Ranked) => void
+  inspect: (m: BoardRow) => void
+  hasTracks: boolean
 }) {
+  const sorted = useMemo(() => {
+    const val = (r: BoardRow, k: SortKey) => r[k] ?? -1
+    return [...rows].sort((a, b) => val(b, sortBy) - val(a, sortBy) || a.id.localeCompare(b.id, 'en'))
+  }, [rows, sortBy])
+
+  const maxVs = Math.max(...rows.map((r) => r.vs), 2.1)
+  const minVs = Math.min(...rows.map((r) => r.vs), 1.5)
+  const maxCode = Math.max(...rows.map((r) => r.codeVs ?? 0), 2.1)
+  const maxSvg = Math.max(...rows.map((r) => r.svgVs ?? 0), 16)
+
+  const colBtn = (key: SortKey, text: string, sub?: string) => (
+    <button
+      type="button"
+      className={'aa-sort ' + (sortBy === key ? 'is-sorted' : '')}
+      onClick={() => setSortBy(key)}
+    >
+      <span>{text}</span>
+      {sub && <small>{sub}</small>}
+      {sortBy === key && <ArrowDown size={12} />}
+    </button>
+  )
+
   return (
-    <section className="panel rank-panel">
+    <section className="panel aa-panel">
       <div className="chart-head">
         <h2>
-          模型多样性排名
-          <Help title="排名计算方法">
-            按归一化 Vendi Score 降序排列。横线表示 95% Bootstrap
-            区间，可能不含点估计。选择一行查看原始分数、区间和样本数。
+          四赛道多样性总榜
+          <Help title="总榜口径">
+            默认按语言赛道原始 Vendi Score 等权均值降序排列（避免有效样本偏少时归一化分母放大名次）。点击任意列头可按对应维度重排，点击模型行查看详情。
           </Help>
         </h2>
-        <div className="whisker-label">
-          <span className="whisker" />
-          95% Bootstrap CI
-        </div>
+        <span className="ov-muted">点击列头切换排序 · 点击行查看详情</span>
       </div>
-      <div className="rank-grid rank-axis">
-        <span>#</span>
-        <span>模型</span>
-        <span className="scale">
-          {digits.map((v) => (
-            <i key={v} style={{ left: pct(v) }}>
-              {v}
-            </i>
-          ))}
-        </span>
-        <span>
-          VS ratio <ArrowDown size={12} />
-        </span>
-      </div>
-      <div className="rank-rows">
-        {rows.map((m, i) => (
-          <button
-            key={m.id}
-            className={'rank-grid rank-row ' + (active === m.id ? 'hot' : '')}
-            onPointerEnter={() => choose(m.id)}
-            onPointerLeave={() => choose('')}
-            onFocus={() => choose(m.id)}
-            onBlur={() => choose('')}
-            onClick={() => inspect(m)}
-            aria-label={'查看 ' + m.id + '，归一化 VS ' + fixed(m.ratio)}
-          >
-            <span className="rank-n">{String(i + 1).padStart(2, '0')}</span>
-            <span className="rank-name">
-              <b>{label(m.id)}</b>
-              {label(m.id) !== m.id && (
-                <code>
-                  <span className="full-name">{m.id}</span>
-                  <span className="short-name">{short(m.id)}</span>
-                </code>
-              )}
-            </span>
-            <span className="track">
-              {digits.map((v) => (
-                <i key={v} style={{ left: pct(v) }} />
-              ))}
-              <span className="bar" style={{ width: m.ratio * 100 + '%' }} />
-              {m.ci && (
-                <span
-                  className={m.ci[1] <= m.ratio && m.ratio > 0 ? 'whisker within' : 'whisker'}
-                  style={{ left: 100 * m.ci[0] + '%', width: (m.ci[1] - m.ci[0]) * 100 + '%' }}
-                />
-              )}
-            </span>
-            <span className="rank-score">{fixed(m.ratio)}</span>
-          </button>
-        ))}
+
+      <div className="aa-scroll">
+        <table className="aa-table">
+          <thead>
+            <tr>
+              <th className="aa-col-rank">#</th>
+              <th className="aa-col-model">模型</th>
+              <th className="aa-col-bar">{colBtn('vs', '语言 Vendi', '原始均值')}</th>
+              <th className="aa-col-bar">{colBtn('quality', '格式合规', 'Clean%')}</th>
+              {hasTracks && <th className="aa-col-bar">{colBtn('gameG2', '博弈熵 G2', '石头剪刀布')}</th>}
+              {hasTracks && <th className="aa-col-bar">{colBtn('codeVs', '代码 AlgVS', '含 Pass@1')}</th>}
+              {hasTracks && <th className="aa-col-bar">{colBtn('svgVs', 'SVG VisVS', '含合法率')}</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((m, i) => (
+              <tr
+                key={m.id}
+                className={active === m.id ? 'is-hot' : ''}
+                onPointerEnter={() => choose(m.id)}
+                onPointerLeave={() => choose('')}
+                onClick={() => inspect(m)}
+              >
+                <td className="aa-rank">
+                  <span className={i < 3 ? 'aa-medal top-' + (i + 1) : ''}>{i + 1}</span>
+                </td>
+                <td className="aa-model">
+                  <b>{label(m.id)}</b>
+                  {label(m.id) !== m.id && <code>{m.id}</code>}
+                </td>
+                <td>
+                  <div className="aa-metric">
+                    <div className="aa-bar-bg">
+                      <span
+                        className="aa-bar aa-bar-blue"
+                        style={{ width: clampPct(m.vs, Math.max(1.0, minVs - 0.15), maxVs + 0.05) + '%' }}
+                      />
+                    </div>
+                    <strong className="aa-num">{fixed(m.vs, 2)}</strong>
+                  </div>
+                </td>
+                <td>
+                  <div className="aa-metric">
+                    <div className="aa-bar-bg">
+                      <span
+                        className="aa-bar aa-bar-teal"
+                        style={{ width: clampPct(m.quality, 0, 1) + '%' }}
+                      />
+                    </div>
+                    <span className="aa-num">{pct(m.quality)}</span>
+                  </div>
+                </td>
+                {hasTracks && (
+                  <td>
+                    {m.gameG2 !== null ? (
+                      <div className="aa-metric">
+                        <div className="aa-bar-bg">
+                          <span
+                            className="aa-bar aa-bar-amber"
+                            style={{ width: Math.max(m.gameG2 > 0 ? 4 : 0, m.gameG2 * 100) + '%' }}
+                          />
+                        </div>
+                        <span className="aa-num">{fixed(m.gameG2, 2)}</span>
+                      </div>
+                    ) : (
+                      <span className="aa-na">—</span>
+                    )}
+                  </td>
+                )}
+                {hasTracks && (
+                  <td>
+                    {m.codeVs !== null ? (
+                      <div className="aa-metric">
+                        <div className="aa-bar-bg">
+                          <span
+                            className="aa-bar aa-bar-purple"
+                            style={{ width: clampPct(m.codeVs, 1.0, maxCode + 0.05) + '%' }}
+                          />
+                        </div>
+                        <span className="aa-num">
+                          {fixed(m.codeVs, 2)}
+                          {m.codePass !== null && <small>{pct0(m.codePass)}</small>}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="aa-na">—</span>
+                    )}
+                  </td>
+                )}
+                {hasTracks && (
+                  <td>
+                    {m.svgVs !== null ? (
+                      <div className="aa-metric">
+                        <div className="aa-bar-bg">
+                          <span
+                            className="aa-bar aa-bar-rose"
+                            style={{ width: clampPct(m.svgVs, 0, maxSvg + 0.5) + '%' }}
+                          />
+                        </div>
+                        <span className="aa-num">
+                          {fixed(m.svgVs, 2)}
+                          {m.svgLegal !== null && <small>{pct0(m.svgLegal)}</small>}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="aa-na">—</span>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       {!rows.length && <p className="no-measure">暂无有效样本</p>}
       <div className="chart-foot">
-        <span>归一化 Vendi Score · 越高越多样</span>
+        <span>主榜采用原始 Vendi Score · 柱长按当前赛道区间动态缩放</span>
         <a href="#map">
           进入星图 <ArrowUpRight size={14} />
         </a>
@@ -203,55 +364,70 @@ function RankChart({
   )
 }
 
-type Interactions = {
-  rows: Ranked[]
+function Scatter({
+  rows,
+  active,
+  choose,
+  inspect,
+}: {
+  rows: BoardRow[]
   active: string
   choose: (id: string) => void
-  inspect: (m: Ranked) => void
-}
-function Scatter({ rows, active, choose, inspect }: Interactions) {
-  const min = rows.some((m) => m.quality < 0) ? -1 : 0
+  inspect: (m: BoardRow) => void
+}) {
   const current = rows.find((m) => m.id === active)
+  const yMin = rows.length ? Math.max(1.0, Math.floor((Math.min(...rows.map((r) => r.vs)) - 0.08) * 10) / 10) : 1.0
+  const yMax = rows.length ? Math.ceil((Math.max(...rows.map((r) => r.vs)) + 0.08) * 10) / 10 : 2.2
+  const xMin = rows.length ? Math.max(0, Math.floor((Math.min(...rows.map((r) => r.quality)) - 0.05) * 10) / 10) : 0
+  const xMax = 1.0
+  const ticks = [0, 0.25, 0.5, 0.75, 1]
+
   return (
     <section className="panel quality-panel">
       <div className="chart-head">
         <h2>
-          质量与多样性
+          质量与多样性分布
           <Help title="双轴说明">
-            合规率按同时通过硬审计与软约束的回答占比计算。重叠标记仅扣一次，合规率仅是质量代理，不能替代正确性与人工评审。
+            横轴为有效合规率（质量代理），纵轴为原始语言 Vendi Score。右上角代表“既守规矩又给得出多种解法”，右下角代表“高分单行道”。
           </Help>
         </h2>
-        <span className="ov-muted">每点一个模型</span>
+        <span className="ov-muted">每点一个模型 · 坐标自适应缩放</span>
       </div>
       <div className="plot-wrap">
-        <span className="y-name">归一化 VS</span>
+        <span className="y-name">语言 Vendi</span>
         <div className="scatter" aria-label="质量和多样性散点图">
-          {digits.map((v) => (
-            <div key={'v' + v} className="gridline-v" style={{ left: pct(v) }}>
-              <span>{pct(v * (1 - min) + min)}</span>
-            </div>
-          ))}
-          {digits.map((v) => (
-            <div key={'h' + v} className="gridline-h" style={{ bottom: pct(v) }}>
-              <span>{v.toFixed(2)}</span>
-            </div>
-          ))}
+          {ticks.map((t) => {
+            const val = xMin + t * (xMax - xMin)
+            return (
+              <div key={'v' + t} className="gridline-v" style={{ left: t * 100 + '%' }}>
+                <span>{pct0(val)}</span>
+              </div>
+            )
+          })}
+          {ticks.map((t) => {
+            const val = yMin + t * (yMax - yMin)
+            return (
+              <div key={'h' + t} className="gridline-h" style={{ bottom: t * 100 + '%' }}>
+                <span>{val.toFixed(2)}</span>
+              </div>
+            )
+          })}
           <div className="scatter-direction">
             高合规 · 高多样 <ArrowUpRight size={14} />
           </div>
           {rows.map((m, i) => {
-            const x = (m.quality - min) / (1 - min)
-            const equal = rows.filter((n) => n.quality === m.quality && n.ratio === m.ratio)
+            const x = Math.max(0, Math.min(1, (m.quality - xMin) / Math.max(0.01, xMax - xMin)))
+            const y = Math.max(0, Math.min(1, (m.vs - yMin) / Math.max(0.01, yMax - yMin)))
             return (
               <button
                 key={m.id}
-                className={'dot ' + (active === m.id ? 'is-active ' : '') + (x > 0.68 ? 'pin-left' : '')}
-                aria-label={m.id + ' 合规率 ' + pct(m.quality) + ' 归一化 VS ' + fixed(m.ratio)}
+                className={'dot ' + (active === m.id ? 'is-active ' : '') + (x > 0.72 ? 'pin-left' : '')}
+                aria-label={label(m.id) + ' 合规率 ' + pct(m.quality) + ' 语言 VS ' + fixed(m.vs, 2)}
                 onClick={() => inspect(m)}
                 style={{
                   left: x * 100 + '%',
-                  bottom: m.ratio * 100 + '%',
-                  zIndex: active === m.id ? 5 : rows.length - i,
+                  bottom: y * 100 + '%',
+                  zIndex: active === m.id ? 6 : rows.length - i,
                 }}
                 onFocus={() => choose(m.id)}
                 onBlur={() => choose('')}
@@ -259,20 +435,15 @@ function Scatter({ rows, active, choose, inspect }: Interactions) {
                 onPointerLeave={() => choose('')}
               >
                 <span className="dot-mark" />
-                {rows.length <= 9 && equal[0] === m && (
-                  <code>
-                    {short(m.id)}
-                    {equal.length > 1 ? ' +' + (equal.length - 1) : ''}
-                  </code>
-                )}
+                <code>{short(m.id)}</code>
               </button>
             )
           })}
           {current && (
-            <div className={'scatter-tip ' + (current.ratio < 0.5 ? 'above' : 'below')} role="tooltip">
-              <strong>{current.id}</strong>
+            <div className={'scatter-tip ' + (current.vs < (yMin + yMax) / 2 ? 'above' : 'below')} role="tooltip">
+              <strong>{label(current.id)}</strong>
               <span>
-                有效合规率 {pct(current.quality)} · VS {fixed(current.ratio)}
+                合规率 {pct(current.quality)} · 语言 VS {fixed(current.vs, 3)}
               </span>
             </div>
           )}
@@ -280,7 +451,7 @@ function Scatter({ rows, active, choose, inspect }: Interactions) {
         <span className="x-name">有效合规率</span>
       </div>
       <div className="chart-foot">
-        <span>合规率仅反映输出约束的遵守情况</span>
+        <span>合规率仅反映格式与约束遵守情况</span>
         <a href="#methods">
           计算口径 <ArrowUpRight size={14} />
         </a>
@@ -288,18 +459,19 @@ function Scatter({ rows, active, choose, inspect }: Interactions) {
     </section>
   )
 }
+
 const zones = ['语言与审美表达', '现实策略与工程设计', '反事实与因果推演', '向量边缘与知识边界']
-function Zones({ groups, rows, bank }: { groups: Group[]; rows: Ranked[]; bank: Research['bank'] }) {
+function Zones({ groups, rows, bank }: { groups: Group[]; rows: BoardRow[]; bank: Research['bank'] }) {
   return (
     <section className="panel zone-panel">
       <div className="chart-head">
         <h2>
           四大认知区对比
           <Help title="分区统计">
-            同一认知区内按有效题目的归一化 VS 做等权平均。空白表示未测量，不计为零。
+            同一认知区内按有效题目的原始 Vendi Score 做等权平均。空白表示未测量，不计为零。
           </Help>
         </h2>
-        <span className="ov-muted">VS ratio · 按题等权平均</span>
+        <span className="ov-muted">原始 Vendi Score · 按题等权平均</span>
       </div>
       <div className="zone-grid">
         {zones.map((name, i) => {
@@ -307,6 +479,13 @@ function Zones({ groups, rows, bank }: { groups: Group[]; rows: Ranked[]; bank: 
             ids = new Set(bank.filter((p) => p.zone === zone).map((p) => p.id))
           const gs = groups.filter((g) => ids.has(g.prompt_id) && g.diversity)
           const n = new Set(gs.map((g) => g.prompt_id)).size
+          const scores = rows.map((m) => {
+            const values = gs.filter((g) => g.model_key === m.id).map((g) => g.diversity!.vendi_score)
+            return { m, val: values.length ? avg(values) : null }
+          })
+          const validVals = scores.map((s) => s.val).filter((v): v is number => v !== null)
+          const lo = validVals.length ? Math.max(1.0, Math.min(...validVals) - 0.15) : 1.0
+          const hi = validVals.length ? Math.max(...validVals) + 0.05 : 2.2
           return (
             <article key={name} className={n ? '' : 'unobserved'}>
               <header>
@@ -317,18 +496,15 @@ function Zones({ groups, rows, bank }: { groups: Group[]; rows: Ranked[]; bank: 
                 </small>
               </header>
               {n ? (
-                rows.map((m) => {
-                  const values = gs.filter((g) => g.model_key === m.id).map((g) => g.diversity!.vs_ratio)
-                  return (
-                    <div key={m.id} className="zone-bar" title={m.id}>
-                      <span>{short(m.id)}</span>
-                      <span>
-                        <i style={{ width: values.length ? pct(avg(values)) : '0' }} />
-                      </span>
-                      <b>{values.length ? fixed(avg(values)) : '—'}</b>
-                    </div>
-                  )
-                })
+                scores.map(({ m, val }) => (
+                  <div key={m.id} className="zone-bar" title={label(m.id)}>
+                    <span>{short(m.id)}</span>
+                    <span>
+                      <i style={{ width: val !== null ? clampPct(val, lo, hi) + '%' : '0' }} />
+                    </span>
+                    <b>{val !== null ? fixed(val, 2) : '—'}</b>
+                  </div>
+                ))
               ) : (
                 <div className="zone-missing">暂无采样</div>
               )}
@@ -346,9 +522,9 @@ function Detail({
   lang,
   arm,
 }: {
-  model: Ranked
+  model: BoardRow
   close: () => void
-  lang: Lang
+  lang: LangFilter
   arm: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -357,6 +533,7 @@ function Detail({
     dialog.showModal()
     return () => dialog.close()
   }, [])
+  const targetLang = lang === 'all' ? 'zh' : lang
   return (
     <dialog
       className="detail"
@@ -372,17 +549,29 @@ function Detail({
           <X size={18} />
         </button>
         <div className="eyebrow">
-          {lang.toUpperCase()} / {armLabels[arm] || arm}
+          {lang === 'all' ? 'ZH + EN' : lang.toUpperCase()} / {armLabels[arm] || arm}
         </div>
-        <h2>{model.id}</h2>
+        <h2>{label(model.id)}</h2>
         <dl>
           {[
-            ['归一化 VS', fixed(model.ratio, 5)],
-            ['95% Bootstrap CI', model.ci?.map((v) => fixed(v, 5)).join(' – ') ?? '未计算'],
-            ['Vendi Score', fixed(model.vs)],
-            ['有效合规率', pct(model.quality)],
-            ['有效样本 / 样本数', model.valid + ' / ' + model.n],
-            ['参与平均的题数', String(model.cells)],
+            ['模型 ID', model.id],
+            ['语言原始 Vendi Score', fixed(model.vs, 3)],
+            ['95% Bootstrap CI', model.vsCi?.map((v) => fixed(v, 3)).join(' – ') ?? '未计算'],
+            ['格式合规率 (Clean)', pct(model.quality)],
+            ['博弈出拳熵 (G2)', model.gameG2 !== null ? fixed(model.gameG2, 3) : '—'],
+            [
+              '代码算法 Vendi / Pass@1',
+              model.codeVs !== null
+                ? `${fixed(model.codeVs, 2)} · ${model.codePass !== null ? pct(model.codePass) : '—'}${model.codeFams ? ` (${model.codeFams})` : ''}`
+                : '—',
+            ],
+            [
+              'SVG 视觉 Vendi / 合法率',
+              model.svgVs !== null
+                ? `${fixed(model.svgVs, 2)} · ${model.svgLegal !== null ? pct(model.svgLegal) : '—'}`
+                : '—',
+            ],
+            ['有效语言样本 / 总样本', model.valid + ' / ' + model.n],
           ].map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
@@ -396,7 +585,7 @@ function Detail({
             '#map?model=' +
             encodeURIComponent(model.id) +
             '&lang=' +
-            lang +
+            targetLang +
             '&arm=' +
             encodeURIComponent(arm)
           }
@@ -407,26 +596,53 @@ function Detail({
     </dialog>
   )
 }
+
 export default function Overview({ data }: { data: Research }) {
   const { metrics, bank } = data,
     { metadata: meta } = metrics
   const arms = Array.from(new Set(metrics.groups.map((g) => g.intervention)))
   const [arm, setArm] = useState(arms[0])
-  const [lang, setLang] = useState<Lang>(metrics.groups.some((g) => g.lang === 'zh') ? 'zh' : 'en')
+  const hasBoth = metrics.groups.some((g) => g.lang === 'zh') && metrics.groups.some((g) => g.lang === 'en')
+  const [lang, setLang] = useState<LangFilter>(
+    hasBoth ? 'all' : metrics.groups.some((g) => g.lang === 'zh') ? 'zh' : 'en',
+  )
+  const [sortBy, setSortBy] = useState<SortKey>('vs')
   const [active, choose] = useState('')
-  const [detail, inspect] = useState<Ranked>()
+  const [detail, inspect] = useState<BoardRow>()
+
   const groups = useMemo(
-    () => metrics.groups.filter((g) => g.intervention === arm && g.lang === lang),
+    () => metrics.groups.filter((g) => g.intervention === arm && (lang === 'all' || g.lang === lang)),
     [arm, lang, metrics],
   )
-  const rows = useMemo(() => rank(groups, meta.seed, meta.n_boot), [groups, meta])
+  const trackMap = useMemo(() => buildTrackMap(metrics.tracks), [metrics.tracks])
+  const rows: BoardRow[] = useMemo(() => {
+    const base = rank(groups, meta.seed, meta.n_boot)
+    return base.map((r) => ({
+      ...r,
+      ...(trackMap.get(r.id) ?? {
+        gameG2: null,
+        codeVs: null,
+        codePass: null,
+        codeFams: null,
+        svgVs: null,
+        svgLegal: null,
+      }),
+    }))
+  }, [groups, meta, trackMap])
+
   const models = new Set(metrics.groups.map((g) => g.model_key))
-  const ctx = { rows, active, choose, inspect }
+  const hasTracks = Boolean(metrics.tracks?.game || metrics.tracks?.code || metrics.tracks?.svg)
+  const totalSamples =
+    meta.n_raw +
+    (metrics.tracks?.game?.n_raw ?? 0) +
+    (metrics.tracks?.code?.n_raw ?? 0) +
+    (metrics.tracks?.svg?.n_raw ?? 0)
+
   return (
     <div className="overview">
       <div className="ov-hero">
         <div>
-          <div className="eyebrow">01 / OVERVIEW · LANGUAGE</div>
+          <div className="eyebrow">01 / OVERVIEW · LEADERBOARD</div>
           <h1 className="page-title">开放解空间总览</h1>
           <p className="subtitle">传统跑分测量能力的上限。Collapse Atlas 测量开放解空间的宽度。</p>
           <div className="ov-scope">
@@ -436,11 +652,11 @@ export default function Overview({ data }: { data: Research }) {
             </span>
             <span>
               <FileText />
-              {data.atlas.prompts.length} / {bank.length} 道题
+              {data.atlas.prompts.length} / {bank.length} 道语言题
             </span>
             <span>
               <MessagesSquare />
-              {meta.n_raw.toLocaleString()} 条样本
+              {totalSamples.toLocaleString()} 条总样本
             </span>
           </div>
         </div>
@@ -484,7 +700,7 @@ export default function Overview({ data }: { data: Research }) {
       </div>
       <div className="ov-filters">
         <div className="ov-lang" role="group" aria-label="总览语种">
-          {(['zh', 'en'] as const).map((l) => (
+          {(hasBoth ? (['all', 'zh', 'en'] as const) : (['zh', 'en'] as const)).map((l) => (
             <button
               key={l}
               aria-pressed={lang === l}
@@ -493,7 +709,8 @@ export default function Overview({ data }: { data: Research }) {
                 choose('')
               }}
             >
-              {l === 'zh' ? '中文' : '英文'} <code>{l.toUpperCase()}</code>
+              {l === 'all' ? '双语均值' : l === 'zh' ? '中文' : '英文'}{' '}
+              <code>{l === 'all' ? 'ALL' : l.toUpperCase()}</code>
             </button>
           ))}
         </div>
@@ -523,11 +740,22 @@ export default function Overview({ data }: { data: Research }) {
           <span>下载指标</span>
         </a>
       </div>
-      <div className="ov-charts">
-        <RankChart {...ctx} />
-        <Scatter {...ctx} />
+
+      <AALeaderboard
+        rows={rows}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        active={active}
+        choose={choose}
+        inspect={inspect}
+        hasTracks={hasTracks}
+      />
+
+      <div className="ov-secondary">
+        <Scatter rows={rows} active={active} choose={choose} inspect={inspect} />
+        <Zones rows={rows} groups={groups} bank={bank} />
       </div>
-      <Zones rows={rows} groups={groups} bank={bank} />
+
       {detail && (
         <Detail
           model={detail}

@@ -6,6 +6,7 @@ export type Ranked = {
   ratio: number
   vs: number
   ci: CI | null
+  vsCi: CI | null
   quality: number
   cells: number
 }
@@ -23,11 +24,30 @@ export function label(id: string) {
     S1_THREE_CLUSTERS: '三类改写',
     S2_HIGH_DIVERSITY: '高度异质',
     S3_NOISY_REFUSAL: '混入违规',
+    qwen4_max: 'Qwen 4 Max',
+    seed_21_turbo: 'Seed 2.1 Turbo',
+    kimi_k32_flash: 'Kimi K3.2 Flash',
+    mimo_v26_pro: 'MiMo V2.6 Pro',
+    mistral_5_flash: 'Mistral 5 Flash',
+    grok_47: 'Grok 4.7',
+    ernie_55_flash: 'ERNIE 5.5 Flash',
+    minimax_m4: 'MiniMax M4',
+    deepseek_flash: 'DeepSeek Flash',
+    deepseek_v4_pro: 'DeepSeek V4 Pro',
+    gpt_62_sol: 'GPT-6.2 Sol',
+    glm_54: 'GLM 5.4',
+    gemini_4_helium: 'Gemini 4 Helium',
+    hy41_flash: 'Hunyuan 4.1 Flash',
+    claude_opus_56: 'Claude Opus 5.6',
+    gpt_63_astra: 'GPT-6.3 Astra',
   }
   return Object.hasOwn(names, id) ? names[id] : id
 }
 export function short(id: string) {
-  return label(id) === id ? id : id.slice(0, 2)
+  const pretty = label(id)
+  if (pretty === id) return id
+  if (/^S\d_/.test(id)) return id.slice(0, 2)
+  return pretty
 }
 function quantile(values: number[], f: number) {
   const pos = (values.length - 1) * f,
@@ -65,17 +85,19 @@ export function rank(groups: Group[], seed: number, draws: number): Ranked[] {
     cells.get(g.model_key)!.push(g)
   }
   return Array.from(cells, ([id, gs]) => {
-    gs.sort((a, b) => a.prompt_id.localeCompare(b.prompt_id, 'en'))
+    gs.sort((a, b) => a.prompt_id.localeCompare(b.prompt_id, 'en') || a.lang.localeCompare(b.lang, 'en'))
     const ratios = gs.map((g) => g.diversity!.vs_ratio)
+    const vss = gs.map((g) => g.diversity!.vendi_score)
     return {
       id,
       n: gs.reduce((s, g) => s + g.n, 0),
       valid: gs.reduce((s, g) => s + g.n_valid, 0),
-      vs: avg(gs.map((g) => g.diversity!.vendi_score)),
+      vs: avg(vss),
       ratio: avg(ratios),
       cells: gs.length,
       ci: gs.length === 1 ? (gs[0].diversity!.ci95.vs_ratio ?? null) : macroCI(ratios, seed, draws),
+      vsCi: gs.length === 1 ? (gs[0].diversity!.ci95.vendi_score ?? null) : macroCI(vss, seed, draws),
       quality: avg(gs.map(clean)),
     }
-  }).sort((a, b) => b.ratio - a.ratio || a.id.localeCompare(b.id, 'en'))
+  }).sort((a, b) => b.vs - a.vs || a.id.localeCompare(b.id, 'en'))
 }
