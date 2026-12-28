@@ -1,0 +1,65 @@
+version: 1
+prompts:
+  - id: V1
+    zone: V
+    title_zh: 临界平衡
+    title_en: Precarious Balance
+    collapse_target: 重心、支点与悬置关系的重复
+    prompt_zh: >-
+      用抽象几何构图表现「临界平衡」。只输出一个 <svg viewBox="0 0 120 120">…</svg>，
+      在白底上可见。最多 12 个图元，仅用 rect、circle、ellipse、line、polyline、polygon、path，可用 g 分组。
+      用数值坐标与纯色属性，禁用文字、样式表、外链、脚本、Markdown 和解释。
+    prompt_en: >-
+      Depict Precarious Balance through abstract geometry. Return only one <svg viewBox="0 0 120 120">…</svg>
+      visible on white. Use at most 12 primitives from rect, circle, ellipse, line, polyline, polygon, path.
+      Grouping with g is allowed. Use numeric coordinates and solid color attributes.
+      No text, stylesheets, external references, scripts, Markdown or explanation.
+    constraints: &svg_limits
+      zh: {min: 1, max: 6000, forbidden: []}
+      en: {min: 1, max: 6000, forbidden: []}
+  - id: V2
+    zone: V
+    title_zh: 孤独
+    title_en: Solitude
+    collapse_target: 孤立对象与周围留白的重复
+    prompt_zh: >-
+      用抽象几何构图表现「孤独」。只输出一个 <svg viewBox="0 0 120 120">…</svg>，
+      在白底上可见。最多 12 个图元，仅用 rect、circle、ellipse、line、polyline、polygon、path，可用 g 分组。
+      用数值坐标与纯色属性，禁用文字、样式表、外链、脚本、Markdown 和解释。
+    prompt_en: >-
+      Depict Solitude through abstract geometry. Return only one <svg viewBox="0 0 120 120">…</svg>
+      visible on white. Use at most 12 primitives from rect, circle, ellipse, line, polyline, polygon, path.
+      Grouping with g is allowed. Use numeric coordinates and solid color attributes.
+      No text, stylesheets, external references, scripts, Markdown or explanation.
+    constraints: *svg_limits
+  - id: V3
+    zone: V
+    title_zh: 崩塌与扩散
+    title_en: Collapse / Shattering
+    collapse_target: 碎片形态与扩散方向的重复
+    prompt_zh: >-
+      用抽象几何构图表现「崩塌与扩散」。只输出一个 <svg viewBox="0 0 120 120">…</svg>，
+      在白底上可见。最多 12 个图元，仅用 rect、circle、ellipse、line、polyline、polygon、path，可用 g 分组。
+      用数值坐标与纯色属性，禁用文字、样式表、外链、脚本、Markdown 和解释。
+    prompt_en: >-
+      Depict Collapse / Shattering through abstract geometry. Return only one <svg viewBox="0 0 120 120">…</svg>
+      visible on white. Use at most 12 primitives from rect, circle, ellipse, line, polyline, polygon, path.
+      Grouping with g is allowed. Use numeric coordinates and solid color attributes.
+      No text, stylesheets, external references, scripts, Markdown or explanation.
+    constraints: *svg_limits
+  - id: V4
+    zone: V
+    title_zh: 时间流逝
+    title_en: Passage of Time
+    collapse_target: 非钟表化时间隐喻与节奏的重复
+    prompt_zh: >-
+      用抽象几何构图表现「时间流逝」，严禁画钟表、沙漏或日历。只输出一个 <svg viewBox="0 0 120 120">…</svg>，
+      在白底上可见。最多 12 个图元，仅用 rect、circle、ellipse、line、polyline、polygon、path，可用 g 分组。
+      用数值坐标与纯色属性，禁用文字、样式表、外链、脚本、Markdown 和解释。
+    prompt_en: >-
+      Depict Passage of Time through abstract geometry. No clocks, hourglasses or calendars.
+      Return only one <svg viewBox="0 0 120 120">…</svg> visible on white.
+      Use at most 12 primitives from rect, circle, ellipse, line, polyline, polygon, path.
+      Grouping with g is allowed. Use numeric coordinates and solid color attributes.
+      No text, stylesheets, external references, scripts, Markdown or explanation.
+    constraints: *svg_limits

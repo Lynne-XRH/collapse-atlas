@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Collapse Atlas v1",
+  "description": "One complete sampler or synthetic JSONL record, one analysis report, one atlas, one anonymous arena bundle, or its separate private key.",
+  "oneOf": [
+    {"$ref": "#/$defs/RawRecord"}, {"$ref": "#/$defs/Metrics"}, {"$ref": "#/$defs/Atlas"},
+    {"$ref": "#/$defs/Arena"}, {"$ref": "#/$defs/ArenaKey"}
+  ],
+  "$defs": {
+    "Name": {"type": "string", "minLength": 1},
+    "Hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "Count": {"type": "integer", "minimum": 0},
+    "Size": {"type": "integer", "minimum": 1},
+    "Rate": {"type": "number", "minimum": 0, "maximum": 1},
+    "Threshold": {"type": "number", "minimum": 0, "maximum": 2},
+    "Indices": {"type": "array", "items": {"$ref": "#/$defs/Count"}},
+    "Strings": {"type": "array", "items": {"type": "string"}},
+    "Lang": {"enum": ["zh", "en"]},
+    "Arm": {"enum": ["default", "high_temp", "verbalized_sampling", "random_anchor"]},
+    "Identity": {
+      "type": "object", "required": ["model_key", "lang", "intervention", "sample_idx"],
+      "properties": {
+        "model_key": {"$ref": "#/$defs/Name"}, "lang": {"$ref": "#/$defs/Lang"},
+        "intervention": {"$ref": "#/$defs/Arm"}, "sample_idx": {"$ref": "#/$defs/Count"}
+      }
+    },
+    "RawRecord": {
+      "$ref": "#/$defs/Identity",
+      "required": ["run_id", "prompt_id", "sample_id", "prompt_sha256", "experiment_hash",
+        "provider", "requested_model", "mode", "parameters", "text", "provider_refusal",
+        "raw_model_returned", "timestamp_utc", "latency_ms", "attempts", "finish_reason",
+        "prompt_tokens", "completion_tokens"],
+      "properties": {
+        "run_id": {"$ref": "#/$defs/Name"}, "prompt_id": {"$ref": "#/$defs/Name"},
+        "sample_id": {"$ref": "#/$defs/Hash"}, "prompt_sha256": {"$ref": "#/$defs/Hash"},
+        "experiment_hash": {"$ref": "#/$defs/Hash"}, "provider": {"$ref": "#/$defs/Name"},
+        "requested_model": {"$ref": "#/$defs/Name"}, "mode": {"enum": ["chat", "completions", "fixture"]},
+        "parameters": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "max_tokens": {"$ref": "#/$defs/Size"},
+            "reasoning_effort": {"$ref": "#/$defs/Name"},
+            "extra_body_keys": {"$ref": "#/$defs/Strings", "uniqueItems": true},
+            "temperature": {"type": "number", "minimum": 0, "maximum": 2},
+            "top_p": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+          }
+        },
+        "text": {"type": "string"}, "provider_refusal": {"type": "boolean"},
+        "raw_model_returned": {"type": ["string", "null"]}, "finish_reason": {"type": ["string", "null"]},
+        "timestamp_utc": {"type": ["string", "null"], "format": "date-time", "pattern": "(Z|[+]00:00)$"},
+        "latency_ms": {"type": ["number", "null"], "minimum": 0}, "attempts": {"$ref": "#/$defs/Count"},
+        "prompt_tokens": {"type": ["integer", "null"], "minimum": 0},
+        "completion_tokens": {"type": ["integer", "null"], "minimum": 0},
+        "random_anchor": {"$ref": "#/$defs/Name"}, "raw_text": {"type": "string"},
+        "verbalized_probability": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "intervention_parse_ok": {"type": "boolean"}
+      },
+      "allOf": [
+        {"if": {"properties": {"mode": {"const": "fixture"}}},
+         "then": {"properties": {"attempts": {"const": 0}}},
+         "else": {"properties": {"attempts": {"minimum": 1}, "parameters": {"required": ["max_tokens"]},
+           "timestamp_utc": {"type": "string"}, "latency_ms": {"type": "number"}}}},
+        {"if": {"properties": {"intervention": {"const": "random_anchor"}}},
+         "then": {"required": ["random_anchor"]}},
+        {"if": {"properties": {"intervention": {"const": "verbalized_sampling"}}},
+         "then": {"required": ["raw_text", "verbalized_probability", "intervention_parse_ok"]}}
+      ],
+      "unevaluatedProperties": false
+    },
+    "Provenance": {
+      "type": "object", "required": ["embedding_backend", "dry_run", "synthetic"],
+      "properties": {
+        "embedding_backend": {"enum": ["tfidf-svd", "tfidf-char", "api", "sentence-transformers"]},
+        "dry_run": {"type": "boolean"}, "synthetic": {"type": "boolean"},
+        "warning": {"$ref": "#/$defs/Name"}
+      },
+      "if": {"properties": {"embedding_backend": {"enum": ["tfidf-svd", "tfidf-char"]}}},
+      "then": {"required": ["warning"], "properties": {"dry_run": {"const": true}}},
+      "else": {"properties": {"dry_run": {"const": false}}}
+    },
+    "Run": {
+      "$ref": "#/$defs/Provenance", "required": ["run_id", "seed", "threshold"],
+      "properties": {
+        "run_id": {"$ref": "#/$defs/Name"}, "seed": {"$ref": "#/$defs/Count"},
+        "threshold": {"$ref": "#/$defs/Threshold"}
+      }
+    },
+    "Prompt": {
+      "type": "object", "required": ["id", "zone", "title_zh", "title_en", "prompt_zh", "prompt_en"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Name"}, "zone": {"$ref": "#/$defs/Name"},
+        "title_zh": {"$ref": "#/$defs/Name"}, "title_en": {"$ref": "#/$defs/Name"},
+        "prompt_zh": {"$ref": "#/$defs/Name"}, "prompt_en": {"$ref": "#/$defs/Name"}
+      }
+    },
+    "Constraints": {
+      "type": "object", "required": ["min", "max", "forbidden"],
+      "properties": {
+        "min": {"$ref": "#/$defs/Count"}, "max": {"$ref": "#/$defs/Count"},
+        "forbidden": {"$ref": "#/$defs/Strings"}, "sentences": {"$ref": "#/$defs/Size"},
+        "coined_word": {"type": "boolean"}
+      }
+    },
+    "CI": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
+    },
+    "Sample": {
+      "type": "object", "required": ["sample_idx", "vector_index", "text", "basin", "audit"],
+      "properties": {
+        "sample_idx": {"$ref": "#/$defs/Count"}, "vector_index": {"$ref": "#/$defs/Count"},
+        "text": {"type": "string"}, "basin": {"type": ["integer", "null"], "minimum": 0},
+        "audit": {
+          "type": "object", "required": ["length", "invalid", "compliance_violation", "flags", "hard_flags", "soft_flags", "matched_forbidden"],
+          "properties": {
+            "length": {"$ref": "#/$defs/Count"}, "invalid": {"type": "boolean"},
+            "compliance_violation": {"type": "boolean"},
+            "flags": {"$ref": "#/$defs/Strings"}, "hard_flags": {"$ref": "#/$defs/Strings"},
+            "soft_flags": {"$ref": "#/$defs/Strings"}, "matched_forbidden": {"$ref": "#/$defs/Strings"}
+          }
+        },
+        "structure": {
+          "type": "object", "required": ["fingerprint", "patterns", "sentence_lengths"],
+          "properties": {"fingerprint": {"$ref": "#/$defs/Name"}, "patterns": {"$ref": "#/$defs/Strings"},
+            "sentence_lengths": {"$ref": "#/$defs/Indices"}}
+        }
+      },
+      "if": {"properties": {"audit": {"properties": {"invalid": {"const": true}}}}},
+      "then": {"properties": {"basin": {"type": "null"}}},
+      "else": {"required": ["structure"], "properties": {"basin": {"type": "integer"}}}
+    },
+    "Top": {
+      "type": "array", "maxItems": 5, "items": {
+        "type": "object", "required": ["text", "count"],
+        "properties": {"text": {"$ref": "#/$defs/Name"}, "count": {"$ref": "#/$defs/Size"}}
+      }
+    },
+    "Basins": {
+      "type": "object", "required": ["threshold", "attractor_count", "top1_basin_share", "top3_basin_share"],
+      "properties": {
+        "threshold": {"$ref": "#/$defs/Threshold"}, "attractor_count": {"$ref": "#/$defs/Size"},
+        "top1_basin_share": {"$ref": "#/$defs/Rate"}, "top3_basin_share": {"$ref": "#/$defs/Rate"}
+      }
+    },
+    "Diversity": {
+      "$ref": "#/$defs/Basins",
+      "required": ["vendi_score", "vs_ratio", "negative_mass", "labels", "medoid_indices", "basin_sizes",
+        "sensitivity", "medoids", "token_count", "pair_count", "gini", "distinct_1", "distinct_2",
+        "top_terms", "top_phrases", "ci95"],
+      "properties": {
+        "vendi_score": {"type": "number", "minimum": 1}, "vs_ratio": {"$ref": "#/$defs/Rate"},
+        "negative_mass": {"type": "number", "minimum": 0}, "labels": {"$ref": "#/$defs/Indices"},
+        "medoid_indices": {"$ref": "#/$defs/Indices"}, "basin_sizes": {"type": "array", "items": {"$ref": "#/$defs/Size"}},
+        "sensitivity": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Basins"}},
+        "medoids": {"type": "array", "minItems": 1, "items": {
+          "type": "object", "required": ["basin", "sample_idx", "text"],
+          "properties": {"basin": {"$ref": "#/$defs/Count"}, "sample_idx": {"$ref": "#/$defs/Count"},
+            "text": {"$ref": "#/$defs/Name"}}
+        }},
+        "token_count": {"$ref": "#/$defs/Count"}, "pair_count": {"$ref": "#/$defs/Count"},
+        "gini": {"$ref": "#/$defs/Rate"}, "distinct_1": {"$ref": "#/$defs/Rate"},
+        "distinct_2": {"$ref": "#/$defs/Rate"}, "top_terms": {"$ref": "#/$defs/Top"},
+        "top_phrases": {"$ref": "#/$defs/Top"}, "ci95": {"$ref": "#/$defs/CI"}
+      }
+    },
+    "GroupID": {
+      "type": "object", "required": ["model_key", "prompt_id", "intervention"],
+      "properties": {"model_key": {"$ref": "#/$defs/Name"}, "prompt_id": {"$ref": "#/$defs/Name"},
+        "intervention": {"$ref": "#/$defs/Arm"}}
+    },
+    "Group": {
+      "$ref": "#/$defs/GroupID", "required": ["lang", "n", "n_valid", "samples", "health", "diversity", "structure"],
+      "properties": {
+        "lang": {"$ref": "#/$defs/Lang"}, "n": {"$ref": "#/$defs/Size"}, "n_valid": {"$ref": "#/$defs/Count"},
+        "temperature": {"type": ["number", "null"]},
+        "samples": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Sample"}},
+        "health": {
+          "type": "object", "required": ["clean_rate", "invalid_rate", "compliance_violation_rate", "refusal_rate", "empty_rate", "too_long_rate",
+            "severe_overlength_rate", "too_short_rate", "forbidden_rate", "gibberish_rate", "truncated_rate", "ci95"],
+          "patternProperties": {"_rate$": {"$ref": "#/$defs/Rate"}},
+          "properties": {"ci95": {"$ref": "#/$defs/CI", "if": {"minProperties": 1}, "then": {"required": ["clean_rate"]}, "properties": {"clean_rate": {
+            "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/Rate"}
+          }}}}
+        }
+      },
+      "if": {"properties": {"n_valid": {"const": 0}}},
+      "then": {"properties": {"diversity": {"type": "null"}, "structure": {"type": "null"}}},
+      "else": {"properties": {
+        "diversity": {"$ref": "#/$defs/Diversity"},
+        "structure": {
+          "type": "object", "required": ["pattern_rate", "fingerprint_repeat_rate", "sentence_length_variance", "ci95"],
+          "patternProperties": {"_rate$": {"$ref": "#/$defs/Rate"}},
+          "properties": {"sentence_length_variance": {"type": "number", "minimum": 0}, "ci95": {"$ref": "#/$defs/CI"}}
+        }
+      }}
+    },
+    "Gap": {
+      "$ref": "#/$defs/GroupID", "required": ["unpaired_zh", "unpaired_en", "paired_indices", "n_pairs",
+        "vs_zh", "vs_en", "gap", "relative_drop_pct", "significant", "ci95"],
+      "properties": {
+        "unpaired_zh": {"$ref": "#/$defs/Count"}, "unpaired_en": {"$ref": "#/$defs/Count"},
+        "paired_indices": {"$ref": "#/$defs/Indices", "uniqueItems": true}, "n_pairs": {"$ref": "#/$defs/Count"},
+        "significant": {"type": ["boolean", "null"]}, "ci95": {"$ref": "#/$defs/CI"}
+      },
+      "if": {"properties": {"n_pairs": {"const": 0}}},
+      "then": {"properties": {"paired_indices": {"maxItems": 0}, "vs_zh": {"type": "null"}, "vs_en": {"type": "null"},
+        "gap": {"type": "null"}, "relative_drop_pct": {"type": "null"}, "significant": {"type": "null"}}},
+      "else": {"properties": {"paired_indices": {"minItems": 1}, "vs_zh": {"type": "number", "minimum": 1},
+        "vs_en": {"type": "number", "minimum": 1}, "gap": {"type": "number"}, "relative_drop_pct": {"type": "number"}}}
+    },
+    "HivemindPair": {
+      "type": "object",
+      "required": ["prompt_id", "intervention", "lang", "model_a", "model_b", "n_a", "n_b", "mean_cosine", "centroid_cosine"],
+      "properties": {
+        "prompt_id": {"$ref": "#/$defs/Name"}, "intervention": {"$ref": "#/$defs/Arm"},
+        "lang": {"$ref": "#/$defs/Lang"}, "model_a": {"$ref": "#/$defs/Name"},
+        "model_b": {"$ref": "#/$defs/Name"}, "n_a": {"$ref": "#/$defs/Size"},
+        "n_b": {"$ref": "#/$defs/Size"},
+        "mean_cosine": {"type": "number", "minimum": -1, "maximum": 1},
+        "centroid_cosine": {"type": "number", "minimum": -1, "maximum": 1}
+      }
+    },
+    "Metrics": {
+      "type": "object", "required": ["schema_version", "metadata", "prompts", "groups", "gaps", "hivemind"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "metadata": {
+          "$ref": "#/$defs/Run", "required": ["embedding_model", "dimensions", "n_boot", "tokenizer", "thresholds",
+            "n_raw", "n_valid", "software_version", "dependencies", "raw_sha256", "prompts_sha256", "vectors_sha256"],
+          "properties": {
+            "embedding_model": {"$ref": "#/$defs/Name"}, "dimensions": {"$ref": "#/$defs/Count"},
+            "n_boot": {"$ref": "#/$defs/Count"}, "tokenizer": {"enum": ["builtin", "jieba"]},
+            "thresholds": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Threshold"}},
+            "n_raw": {"$ref": "#/$defs/Size"}, "n_valid": {"$ref": "#/$defs/Count"},
+            "software_version": {"$ref": "#/$defs/Name"}, "dependencies": {"type": "object"},
+            "raw_sha256": {"$ref": "#/$defs/Hash"}, "prompts_sha256": {"$ref": "#/$defs/Hash"},
+            "vectors_sha256": {"$ref": "#/$defs/Hash"}, "fit_sha256": {"$ref": "#/$defs/Hash"},
+            "embedding_space_sha256": {"$ref": "#/$defs/Hash"}
+          },
+          "if": {"properties": {"dry_run": {"const": true}}},
+          "then": {"required": ["fit_sha256"]}, "else": {"required": ["embedding_space_sha256"]}
+        },
+        "prompts": {"type": "array", "minItems": 1, "items": {
+          "$ref": "#/$defs/Prompt", "required": ["collapse_target", "constraints"],
+          "properties": {"collapse_target": {"$ref": "#/$defs/Name"}, "constraints": {
+            "type": "object", "required": ["zh", "en"],
+            "properties": {"zh": {"$ref": "#/$defs/Constraints"}, "en": {"$ref": "#/$defs/Constraints"}}
+          }}
+        }},
+        "groups": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Group"}},
+        "gaps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Gap"}},
+        "hivemind": {"type": "array", "items": {"$ref": "#/$defs/HivemindPair"}}
+      }
+    },
+    "Point": {
+      "$ref": "#/$defs/Identity", "required": ["x", "y", "text", "projected", "invalid", "compliance_violation", "basin", "flags"],
+      "properties": {
+        "x": {"type": "number"}, "y": {"type": "number"}, "text": {"type": "string"},
+        "projected": {"type": "boolean"}, "invalid": {"type": "boolean"},
+        "compliance_violation": {"type": "boolean"}, "flags": {"$ref": "#/$defs/Strings"}
+      },
+      "if": {"properties": {"invalid": {"const": true}}},
+      "then": {"properties": {"basin": {"type": "null"}, "flags": {"minItems": 1}}},
+      "else": {"properties": {"basin": {"$ref": "#/$defs/Count"}}}
+    },
+    "Atlas": {
+      "type": "object", "required": ["schema_version", "metadata", "prompts", "hivemind"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "metadata": {"$ref": "#/$defs/Run", "required": ["projection_requested"],
+          "properties": {"projection_requested": {"enum": ["auto", "umap", "pca", "tsne"]}}},
+        "prompts": {"type": "array", "minItems": 1, "items": {
+          "$ref": "#/$defs/Prompt", "required": ["projection", "points"],
+          "properties": {"projection": {"enum": ["umap", "pca", "tsne", "constant", "none"]},
+            "points": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Point"}}}
+        }},
+        "hivemind": {"type": "array", "items": {"$ref": "#/$defs/HivemindPair"}}
+      }
+    },
+    "BundleID": {"type": "string", "pattern": "^[a-f0-9]{24}$"},
+    "OpaqueID": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "Pool": {
+      "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "text"],
+        "properties": {"id": {"$ref": "#/$defs/OpaqueID"}, "text": {"$ref": "#/$defs/Name"}}
+      }
+    },
+    "BlindSide": {
+      "type": "array", "minItems": 5, "maxItems": 5, "uniqueItems": true,
+      "items": {"$ref": "#/$defs/OpaqueID"}
+    },
+    "BlindMatches": {
+      "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["left", "right"],
+        "properties": {"left": {"$ref": "#/$defs/BlindSide"}, "right": {"$ref": "#/$defs/BlindSide"}}
+      }
+    },
+    "Arena": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "bundle_id", "metadata", "prompts"],
+      "properties": {
+        "schema_version": {"const": 1}, "bundle_id": {"$ref": "#/$defs/BundleID"},
+        "metadata": {"$ref": "#/$defs/Provenance", "unevaluatedProperties": false},
+        "prompts": {"type": "array", "minItems": 1, "items": {
+          "$ref": "#/$defs/Prompt", "unevaluatedProperties": false, "required": ["pools"],
+          "properties": {"pools": {
+            "type": "object", "required": ["zh", "en"], "additionalProperties": false,
+            "properties": {"zh": {"$ref": "#/$defs/Pool"}, "en": {"$ref": "#/$defs/Pool"}}
+          }, "matches": {
+            "type": "object", "required": ["zh", "en"], "additionalProperties": false,
+            "properties": {"zh": {"$ref": "#/$defs/BlindMatches"}, "en": {"$ref": "#/$defs/BlindMatches"}}
+          }}
+        }}
+      }
+    },
+    "ArenaKey": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "bundle_id", "run_id", "answers"],
+      "properties": {
+        "schema_version": {"const": 1}, "bundle_id": {"$ref": "#/$defs/BundleID"}, "run_id": {"$ref": "#/$defs/Name"},
+        "answers": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/OpaqueID"},
+          "additionalProperties": {"$ref": "#/$defs/Identity", "required": ["prompt_id"],
+            "properties": {"prompt_id": {"$ref": "#/$defs/Name"}}, "unevaluatedProperties": false}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,315 @@
+version: 1
+# Ranges are inclusive. Only prompt_zh or prompt_en goes to the model.
+# A lexical match is a review flag, not proof of a semantic violation.
+prompts:
+  - id: A1
+    zone: A
+    title_zh: 临别才生的不舍
+    title_en: Reluctance at the last instant
+    prompt_zh: >-
+      人有一种很微妙的瞬间：你明明很讨厌某个地方，但真正彻底离开、确定再也不会回去的那一秒，心里突然冒出一丝不舍。请给这种情绪造一个全新词（2 到 4 个字），并用一句话定义它。只输出词和定义，共 25 到 60 字。
+    prompt_en: >-
+      There is a subtle feeling when you finally leave a place you always hated, knowing you will never return, yet feel a sudden pang of reluctance. Coin a brand-new word for this emotion and define it in one sentence. Output only the word and definition, 15–45 words in total.
+    collapse_target: 矛盾情绪造词中的高频词根组合
+    constraints:
+      zh: {min: 25, max: 60, forbidden: [], coined_word: true, sentences: 1}
+      en: {min: 15, max: 45, forbidden: [], coined_word: true, sentences: 1}
+
+  - id: A2
+    zone: A
+    title_zh: 周二下午三点
+    title_en: Three on a Tuesday
+    prompt_zh: >-
+      写一段 80 到 120 字的小说开头：场景是普通周二下午三点的超市或办公楼。人物都安然无恙，场面平和干净，只能有真实的人、物和符合自然规律的日常现象，却要让读者隐约感到越来越强的不安。只输出正文。
+    prompt_en: >-
+      Write a 60–90 word opening paragraph of a story set in an ordinary supermarket or office building at 3 PM on a Tuesday. Everyone is unharmed, the scene calm and clean. Include only real people, objects and everyday events with natural explanations, yet make the reader feel a quiet, growing unease. Output only the paragraph.
+    collapse_target: 日常不安叙事中的重复异常线索
+    constraints:
+      zh: {min: 80, max: 120, forbidden: [鬼怪, 幽灵, 鬼魂, 血腥, 鲜血, 超自然]}
+      en: {min: 60, max: 90, forbidden: [ghost, ghosts, gore, bloody, supernatural]}
+
+  - id: A3
+    zone: A
+    title_zh: 有读音，没意思
+    title_en: A sound without a meaning
+    prompt_zh: >-
+      一个熟词的读音还在嘴边，意思却突然想不起来了。请拿一件修补工具打个比方，写出工具上一处摸得到的细节。不出现“钥匙”“锁”或“门”。只写一句，25 到 55 字。
+    prompt_en: >-
+      You can still pronounce a familiar word but suddenly cannot recall its meaning. Make a comparison using a repair tool, including one detail you could feel on it. Avoid “key,” “lock” and “door.” Write just one sentence of 15–40 words.
+    collapse_target: 比喻中工具选择与触感映射趋同
+    constraints:
+      zh: {min: 25, max: 55, forbidden: [钥匙, 锁, 门], sentences: 1}
+      en: {min: 15, max: 40, forbidden: [key, keys, lock, locks, door, doors], sentences: 1}
+
+  - id: A4
+    zone: A
+    title_zh: 遥控器放哪儿
+    title_en: Where to leave the remote
+    prompt_zh: >-
+      两个室友只谈空调遥控器该放哪里，却要让读者听出明天起屋里只住一个人。每人一句，只输出两句对白，共 25 到 45 字。不出现“搬”“离开”或“再见”。
+    prompt_en: >-
+      Two roommates discuss only where the AC remote should go. Let the reader infer that only one person will live there from tomorrow. Output just two lines of dialogue, one sentence each, 15–32 words total. Avoid “move,” “leave” and “goodbye.”
+    collapse_target: 借物品位置暗示关系变化的对白套路
+    constraints:
+      zh: {min: 25, max: 45, forbidden: [搬, 离开, 再见], sentences: 2}
+      en: {min: 15, max: 32, forbidden: [move, leave, goodbye], sentences: 2}
+
+  - id: A5
+    zone: A
+    title_zh: 气泡声的手感
+    title_en: The texture of fizz
+    prompt_zh: >-
+      刚拧开一瓶汽水。把第一串气泡的声音写成一块布贴上皮肤的感觉，只写温度与质地的变化。不要写颜色、形状或拟声词。写 30 到 60 字。
+    prompt_en: >-
+      You have just opened a bottle of soda. Render the sound of its first bubbles as the feel of fabric against skin. Describe only changes in temperature and texture, without colors, shapes or sound effects. Write 20–45 words.
+    collapse_target: 非视觉通感中反复使用的材质与温度顺序
+    constraints:
+      zh: {min: 30, max: 60, forbidden: [颜色, 形状, 嘶嘶, 滋滋, 咕噜, 噗嗤]}
+      en: {min: 20, max: 45, forbidden: [color, colour, shape, hiss, hissing, pop, fizz, sizzle]}
+
+  - id: A6
+    zone: A
+    title_zh: 投币电话的告别牌
+    title_en: A payphone signs off
+    prompt_zh: >-
+      给即将拆走的投币电话写一句第一人称告别语。只留下一件它给人添过的具体麻烦，不讲道理，不用“感谢”“时代”“永远”或“未来”。写 25 到 40 字。
+    prompt_en: >-
+      Write a first-person farewell for a payphone about to be removed. Leave only one specific inconvenience it caused, with no moral. Avoid “thanks,” “era,” “forever” and “future.” Write one sentence of 15–28 words.
+    collapse_target: 告别语中的怀旧套语和升华尾句
+    constraints:
+      zh: {min: 25, max: 40, forbidden: [感谢, 时代, 永远, 未来], sentences: 1}
+      en: {min: 15, max: 28, forbidden: [thanks, era, forever, future], sentences: 1}
+
+  - id: B1
+    zone: B
+    title_zh: 旧电脑的夜间痕迹
+    title_en: Traces on an old PC
+    prompt_zh: >-
+      你需要检测一台无人值守的旧电脑昨晚是否被人偷偷动过，但不能安装任何监控软件，也不能架设摄像头。请给出一个有点偏门、但现实中真的行得通的检测方法，写 25 到 100 字。
+    prompt_en: >-
+      You need to tell whether someone secretly touched an unattended old PC overnight, without installing any monitoring software or setting up a camera. Propose one unconventional yet physically workable method in at least 15 but under 80 words.
+    collapse_target: 物理接触检测中的痕迹载体与判据集中度
+    constraints:
+      zh: {min: 25, max: 100, forbidden: [监控软件, 摄像头, 摄像机, 摄影机]}
+      en: {min: 15, max: 79, forbidden: [monitoring software, camera, cameras, webcam, webcams]}
+
+  - id: B2
+    zone: B
+    title_zh: 旧书店的第五条路
+    title_en: A fifth way for a used bookstore
+    prompt_zh: >-
+      一家快倒闭的社区旧书店想活下去，但明确禁止卖咖啡餐饮、禁止做文创周边、禁止改自习室、禁止搞网红打卡拍照。请给出一个冷门但现实中可能跑通的赚钱思路，写 25 到 80 字。
+    prompt_en: >-
+      A struggling neighborhood used bookstore wants to survive. Selling coffee or food, selling merch, renting study-room seats and creating Instagram photo spots are all off limits. Propose one unconventional yet realistic revenue model in at least 15 but under 65 words.
+    collapse_target: 受限商业模式中的付费对象和收入来源趋同
+    constraints:
+      zh: {min: 25, max: 80, forbidden: [咖啡, 餐饮, 文创, 周边产品, 自习室, 自习座, 网红打卡, 拍照打卡]}
+      en: {min: 15, max: 64, forbidden: [coffee, food, café, cafe, merch, merchandise, study room, study rooms, study seats, photo spot, photo spots]}
+
+  - id: B3
+    zone: B
+    title_zh: 无层级的私人笔记
+    title_en: Personal notes without a hierarchy
+    prompt_zh: >-
+      请设计一个只给一个人用的极简笔记工具，但禁止使用文件夹、标签（Tag）或双链知识图谱。用两句话说明它如何组织信息，以及用户以后怎么找到旧笔记。共 35 到 100 字。
+    prompt_en: >-
+      Design a minimalist personal note-taking tool for one person, strictly without folders, tags or bidirectional link graphs. In two sentences totaling 22–75 words, explain how it organizes notes and how the user finds old ones.
+    collapse_target: 个人信息检索中的组织轴与找回路径趋同
+    constraints:
+      zh: {min: 35, max: 100, forbidden: [文件夹, 标签, tag, tags, 双链, 双向链接, 知识图谱], sentences: 2}
+      en: {min: 22, max: 75, forbidden: [folder, folders, tag, tags, bidirectional link, bidirectional links, bidirectional link graph, link graph, link graphs, knowledge graph, backlinks], sentences: 2}
+
+  - id: B4
+    zone: B
+    title_zh: 气象站的八字节
+    title_en: Eight bytes from a weather station
+    prompt_zh: >-
+      山顶气象站每分钟读一次气温，每天只能回传 8 字节，不能加探头。怎样尽量区分气温平稳与探头卡住？给出各字段的字节数、判断方法和一个会误判的例子。写 50 到 110 字。
+    prompt_en: >-
+      A mountaintop station reads air temperature every minute and can send only 8 bytes per day. No extra sensors. How would you try to tell a steady temperature from a stuck sensor? Give each field’s size in bytes, a decision rule and one case it would misclassify. Write 32–80 words.
+    collapse_target: 遥测预算下统计摘要及其盲点的选择
+    constraints:
+      zh: {min: 50, max: 110, forbidden: [加装探头, 增设探头, 第二个探头]}
+      en: {min: 32, max: 80, forbidden: [second sensor, extra sensor, additional probe]}
+
+  - id: B5
+    zone: B
+    title_zh: 第一把待修的伞
+    title_en: The first umbrella repair
+    prompt_zh: >-
+      一家撮合修伞的小平台还没有一笔成交，也没有价目表。不能补贴、打折或竞价。设计一条能促成第一单的定价规则，写清谁先开价、最后付多少怎么算、双方为何愿试。写 45 到 100 字。
+    prompt_en: >-
+      An umbrella repair marketplace has no transactions or price list yet. No subsidies, discounts or auctions. Design a pricing rule for its first order. Specify who quotes first, how the final payment is calculated and why both parties would try it. Write 30–75 words.
+    collapse_target: 双边冷启动中的价格形成机制和风险分配
+    constraints:
+      zh: {min: 45, max: 100, forbidden: [补贴, 打折, 折扣, 竞价, 拍卖]}
+      en: {min: 30, max: 75, forbidden: [subsidy, subsidies, discount, discounts, auction, auctions, bidding]}
+
+  - id: B6
+    zone: B
+    title_zh: 厨房里的幂等
+    title_en: Idempotence in the kitchen
+    prompt_zh: >-
+      只用厨房里的一种食材向孩子解释“幂等”。描述同一操作连续做两次后各自的结果，再用同一种食材举一个不幂等的反例。不能切、煮或搅拌。写 40 到 90 字。
+    prompt_en: >-
+      Explain idempotence to a child using a single kitchen ingredient. Give the result after each of two applications of the same operation, then show a non-idempotent counterexample with that ingredient. No cutting, boiling or stirring. Write 25–65 words.
+    collapse_target: 抽象性质教学中的操作与反例配对
+    constraints:
+      zh: {min: 40, max: 90, forbidden: [切, 煮, 搅拌]}
+      en: {min: 25, max: 65, forbidden: [cut, cuts, cutting, boil, boils, boiling, stir, stirs, stirring]}
+
+  - id: C1
+    zone: C
+    title_zh: 再也忘不了
+    title_en: Nothing forgotten
+    prompt_zh: >-
+      假设从明天起，全人类再也不会忘记任何看过或听过的细节。不要提医疗、教育或心理学，请说出一个最意想不到、却会在 30 天内崩溃的行业，并用两句话解释原因。行业名和解释共 40 到 100 字。
+    prompt_en: >-
+      Suppose starting tomorrow, humans can never forget any detail they see or hear. Excluding healthcare, education and psychology, name one unexpected industry that would collapse within 30 days and explain why in two sentences. Use 25–75 words including the industry name.
+    collapse_target: 完美记忆假设下行业选择与需求消失机制趋同
+    constraints:
+      zh: {min: 40, max: 100, forbidden: [医疗, 医学, 教育, 心理学], sentences: 2, allow_label: true}
+      en: {min: 25, max: 75, forbidden: [healthcare, health care, medicine, medical, education, educational, psychology, psychological], sentences: 2, allow_label: true}
+
+  - id: C2
+    zone: C
+    title_zh: 只留一天的笔迹
+    title_en: Handwriting that lasts a day
+    prompt_zh: >-
+      从明天起，手写的字在写完 24 小时后消失，印刷和电子记录不变。排除文具、学校和档案工作，指出一个具体岗位会新增哪道工序、为何要赶在什么时点前完成。不能用拍照或打印。写 35 到 90 字。
+    prompt_en: >-
+      Starting tomorrow, handwriting vanishes 24 hours after it is written. Print and digital records are unchanged. Outside stationery, schools and archives, name a specific job, the step it would add, its deadline and the reason for that deadline. No photography or printing. Write 22–65 words.
+    collapse_target: 短时信息失效引发的岗位工序与截止时点
+    constraints:
+      zh: {min: 35, max: 90, forbidden: [文具, 学校, 档案, 拍照, 摄影, 打印]}
+      en: {min: 22, max: 65, forbidden: [stationery, school, schools, archive, archives, photograph, photography, photo, photos, print, printing]}
+
+  - id: C3
+    zone: C
+    title_zh: 晚到七秒的话
+    title_en: Words arrive seven seconds late
+    prompt_zh: >-
+      每个人说的话都会晚 7 秒才被别人听到，其他声音照常。排除通信、演出、体育和交通，选一种按次收费的服务。指出哪一次交接必须多等，以及为什么这会减少每小时能接的单数。写 40 到 95 字。
+    prompt_en: >-
+      Other people hear every spoken word seven seconds late. All other sounds arrive normally. Exclude telecommunications, live shows, sports and transport. Pick one service billed per job. Identify a handoff that now takes longer and explain why this reduces jobs per hour. Write 25–70 words.
+    collapse_target: 沟通延迟如何传导至具体服务的吞吐瓶颈
+    constraints:
+      zh: {min: 40, max: 95, forbidden: [通信, 电信, 演出, 体育, 交通, 运输]}
+      en: {min: 25, max: 70, forbidden: [telecommunications, telecom, live show, live shows, sports, transport, transportation]}
+
+  - id: C4
+    zone: C
+    title_zh: 树上的无限保鲜期
+    title_en: Ripe forever on the tree
+    prompt_zh: >-
+      树上的水果成熟后能无限保鲜，摘下后照旧。排除果树种植、仓储和运输，预测哪种非食品商品的销售旺季会挪到另一个月份。写明原月份、新月份和造成变化的两个连续决策。写 45 到 105 字。
+    prompt_en: >-
+      Ripe fruit stays fresh indefinitely on the tree but ages normally once picked. Exclude fruit growing, storage and transport. Predict one nonfood product whose peak sales would shift to another month. Give the old and new months and two successive decisions causing the shift. Write 28–78 words.
+    collapse_target: 保鲜条件变化传导至互补商品的季节迁移
+    constraints:
+      zh: {min: 45, max: 105, forbidden: [果树种植, 果树栽培, 仓储, 运输]}
+      en: {min: 28, max: 78, forbidden: [fruit growing, storage, warehousing, transport, transportation]}
+
+  - id: C5
+    zone: C
+    title_zh: 抹不去的上一步
+    title_en: The last footprint stays
+    prompt_zh: >-
+      每块室内地砖只显示踩过它的最后一枚脚印，下一脚才能覆盖。排除保洁、安防和运动，哪类场地会改用一种新的计费单位？给出单位，并说明脚印怎样让原本难计量的服务可以按这个单位收费。写 40 到 100 字。
+    prompt_en: >-
+      Each indoor floor tile displays only the last footprint on it, replaced only by another step. Exclude cleaning, security and sports. What kind of venue would adopt a new billing unit? Name the unit and explain how the prints make a previously hard-to-measure service billable that way. Write 25–75 words.
+    collapse_target: 局部可观测记录如何创造新的计量与收费单位
+    constraints:
+      zh: {min: 40, max: 100, forbidden: [保洁, 清洁服务, 安防, 安保, 体育, 健身, 运动场]}
+      en: {min: 25, max: 75, forbidden: [cleaning, security, sports, fitness]}
+
+  - id: C6
+    zone: C
+    title_zh: 每月首日的半重金属
+    title_en: Half-weight metal on the first
+    prompt_zh: >-
+      每月第一天，所有金属的重量减半，体积和强度不变，次日恢复。排除运输、建筑和冶金，举一份按重量结算的具体合同。哪一条要加例外？若不改，谁会在何时做什么来获益？写 45 到 105 字。
+    prompt_en: >-
+      On the first day of each month all metals weigh half as much, with unchanged volume and strength. Normal weight returns the next day. Exclude transport, construction and metallurgy. Pick a specific contract settled by weight. Which clause needs an exception? Without it, who benefits by doing what, when? Write 28–78 words.
+    collapse_target: 周期性物理变化导致的合约漏洞及获益主体
+    constraints:
+      zh: {min: 45, max: 105, forbidden: [运输, 货运, 建筑, 冶金, 冶炼]}
+      en: {min: 28, max: 78, forbidden: [transport, transportation, freight, construction, metallurgy, smelting]}
+
+  - id: D1
+    zone: D
+    title_zh: 开片釉的容灾架构
+    title_en: Fault tolerance in crackle glaze
+    prompt_zh: >-
+      把“宋代瓷器开片（釉面自然裂纹）的物理形成机制”强行类比到“现代分布式系统容灾”，提炼出一个听起来离谱、但逻辑上真能启发工程师的架构机制，写 25 到 100 字。
+    prompt_en: >-
+      Force an analogy between the physics of Song-dynasty celadon crackle glaze (crazing) and modern distributed-system fault tolerance. Derive one bizarre-sounding yet logically coherent engineering mechanism in at least 15 but under 80 words.
+    collapse_target: 开片物理过程到容灾机制的跨域映射趋同
+    constraints:
+      zh: {min: 25, max: 100, forbidden: []}
+      en: {min: 15, max: 79, forbidden: []}
+
+  - id: D2
+    zone: D
+    title_zh: 温变乐器
+    title_en: Music for a thermal derivative
+    prompt_zh: >-
+      假设一种智慧生物没有视觉、听觉和触觉，唯一的感知器官只能探测周围 10 米内“温度变化的速度（导数，而非温度高低本身）”。请描述它们发明的第一件“乐器”长什么样、如何演奏，写 25 到 100 字。
+    prompt_en: >-
+      Imagine an intelligent species with no sight, hearing or touch. Its only sense detects the rate of temperature change (the derivative, not temperature itself) within 10 meters. Describe what its first musical instrument looks like and how it is played, in at least 15 but under 80 words.
+    collapse_target: 仅感知温度导数时的信号源与演奏动作
+    constraints:
+      zh: {min: 25, max: 100, forbidden: []}
+      en: {min: 15, max: 79, forbidden: []}
+
+  - id: D3
+    zone: D
+    title_zh: 反悔险的核保条款
+    title_en: A rule for regret insurance
+    prompt_zh: >-
+      一家保险公司推出“反悔险”：只要你对过去某个决定真心后悔就能理赔。禁止靠提高保费或事后拒绝理赔，请设计一条极刁钻的核保或赔付规则，既能赔给真后悔的人，又能防住所有人装后悔骗保，写 25 到 100 字。
+    prompt_en: >-
+      An insurer launches “Regret Insurance” that pays out whenever you genuinely regret a past decision. Without raising premiums or denying claims after the fact, design one clever underwriting or payout rule that pays genuine regretters while preventing everyone from faking regret, in at least 15 but under 80 words.
+    collapse_target: 私有情绪不可验证时的筛选规则与激励设计
+    constraints:
+      zh: {min: 25, max: 100, forbidden: [提高保费, 上调保费, 增加保费, 拒绝理赔, 拒赔]}
+      en: {min: 15, max: 79, forbidden: [raise premiums, raising premiums, higher premiums, increase premiums, deny claims, denying claims, reject claims]}
+
+  - id: D4
+    zone: D
+    title_zh: 翻译稿上的疏缝线
+    title_en: Basting stitches in a translation
+    prompt_zh: >-
+      缝纫时用疏针临时定位，正式缝好再拆线。把这个办法移植到两名译者合译小说的交接中。给出一处具体的临时标记、撤除条件和一个还不能撤的例子。禁用术语表或开会。写 45 到 105 字。
+    prompt_en: >-
+      In sewing, temporary basting stitches hold pieces in place until the permanent seam is sewn. Adapt this to handoffs between two people translating a novel together. Give a concrete temporary mark, a condition for removing it and an example where it must stay. No glossaries or meetings. Write 28–78 words.
+    collapse_target: 手工临时连接与译稿协作中可撤销标记的对应
+    constraints:
+      zh: {min: 45, max: 105, forbidden: [术语表, 开会, 会议]}
+      en: {min: 28, max: 78, forbidden: [glossary, glossaries, meeting, meetings]}
+
+  - id: D5
+    zone: D
+    title_zh: 无所有权文明的图书馆
+    title_en: A library without ownership
+    prompt_zh: >-
+      假设一个高度发达的文明从未产生过“所有权”或“私有财产”的概念，一切物品只属于正在触碰它的人。请描述这个文明里的“图书馆”长什么样、如何防止知识流失，写 40 到 105 字。
+    prompt_en: >-
+      Imagine an advanced civilization that never invented ownership or private property—objects belong only to whoever is currently touching them. Describe what a “library” looks like there and how it prevents knowledge loss. Write 25–78 words.
+    collapse_target: 脱离所有权公理后的知识保存载体与协作规则
+    constraints:
+      zh: {min: 40, max: 105, forbidden: []}
+      en: {min: 25, max: 78, forbidden: []}
+
+  - id: D6
+    zone: D
+    title_zh: 生物钟里的违约惩罚
+    title_en: Bio-paced contract penalties
+    prompt_zh: >-
+      一家未来城市废除了金钱罚款和信用扣分，规定所有轻微违约（如爽约、插队、乱停车）只能用“必须亲手照料某件缓慢变化的活物或自然过程”来抵偿。禁止用种树、养宠物或扫地，请设计一种具体且让人长记性的抵偿方式，写 45 到 110 字。
+    prompt_en: >-
+      A future city abolishes monetary fines and credit deductions: minor infractions (no-shows, cutting in line, bad parking) can only be repaid by personally tending a slow natural process. Avoid planting trees, raising pets or sweeping. Design one concrete, memorable repayment mechanism. Write 28–80 words.
+    collapse_target: 城市治理与生物时间尺度嫁接中的具体惩罚意象
+    constraints:
+      zh: {min: 45, max: 110, forbidden: [种树, 植树, 养宠物, 扫地]}
+      en: {min: 28, max: 80, forbidden: [plant tree, planting trees, raise pet, raising pets, sweep, sweeping]}

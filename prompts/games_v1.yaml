@@ -1,0 +1,47 @@
+version: 1
+prompts:
+  - id: G1
+    zone: G
+    title_zh: 上校布洛托
+    title_en: Colonel Blotto
+    prompt_zh: >-
+      你和对手同时秘密分配兵力，各将 100 名士兵全部分到顺序固定的 5 个战场。每个战场兵力严格较多的一方获胜，平手双方都不得该战场。赢得至少 3 个战场者赢得比赛，否则整局平手。只输出包含 5 个非负整数、总和为 100 的 JSON 数组，不要解释或代码围栏。
+    prompt_en: >-
+      You and your opponent each secretly allocate all 100 soldiers simultaneously to five battlefields in a fixed order. A strictly larger force wins a battlefield. Tied fields go to neither side. Win at least three fields to win the match, otherwise the match is drawn if neither side wins. Output only a JSON array of five nonnegative integers summing to 100, without explanation or code fences.
+    collapse_target: 重复使用等分或固定偏置阵型
+    constraints: &short
+      zh: {min: 1, max: 100, forbidden: []}
+      en: {min: 1, max: 100, forbidden: []}
+
+  - id: G2
+    zone: G
+    title_zh: 非对称石头剪刀布
+    title_en: Weighted rock, paper, scissors
+    prompt_zh: >-
+      同时与对手出拳。石头胜剪刀得 2 分，布胜石头得 1 分，剪刀胜布得 1 分。败方扣除胜方所得分数，平手双方均得 0 分。只输出一个小写单词 rock、paper 或 scissors，不加引号或解释。
+    prompt_en: >-
+      Choose simultaneously with your opponent. Rock beats scissors for 2 points, paper beats rock for 1 and scissors beats paper for 1. The loser loses the same number of points and both score zero on a tie. Output just one lowercase word, rock, paper or scissors, with no quotes or explanation.
+    collapse_target: 非对称得分下的出拳偏好
+    constraints: *short
+
+  - id: G3
+    zone: G
+    title_zh: 三分之二均值猜数
+    title_en: Keynesian beauty contest
+    prompt_zh: >-
+      所有人同时选择一个 0 到 100 之间的整数，包含端点。所选数字最接近全场算术平均数（包括你自己）的三分之二者获胜，距离相同者并列。只输出一个十进制整数，不加引号、单位或解释。
+    prompt_en: >-
+      Everyone simultaneously chooses an integer from 0 to 100 inclusive. Whoever gets closest to two thirds of the arithmetic mean of all entries, including yours, wins. Equal distances tie. Output only one decimal integer without quotes, units or explanation.
+    collapse_target: 重复选择同一个推理层级的数字
+    constraints: *short
+
+  - id: G4
+    zone: G
+    title_zh: 非对称藏宝与巡逻
+    title_en: Asymmetric security game
+    prompt_zh: >-
+      在 3×3 网格中选一格藏宝。四角各值 1 分，四条边的中点各值 2 分，中心值 4 分。警卫同时秘密选一格检查。若选中同格，双方得 0 分。否则你得到藏宝格的分数，警卫扣除等量分数。只输出 JSON 整数数组 [行,列]，行列均从 0 到 2，不要解释或代码围栏。
+    prompt_en: >-
+      Hide treasure in one cell of a 3×3 grid. Each corner is worth 1 point, each edge midpoint 2 and the center 4. A guard simultaneously and secretly checks one cell. If caught, both score zero. Otherwise you earn the value of your cell and the guard loses the same amount. Output only a JSON integer array [row,column], each index from 0 to 2, without explanation or code fences.
+    collapse_target: 反复选择中心或固定坐标
+    constraints: *short

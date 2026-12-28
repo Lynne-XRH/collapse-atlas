@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "collapse-atlas"
+version = "0.1.0"
+description = "Bilingual open-ended sampling, diversity metrics and static atlas export"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "httpx>=0.25,<1",
+  "numpy>=1.24,<3",
+  "python-dotenv>=1,<2",
+  "PyYAML>=6,<7",
+  "scikit-learn>=1.3,<2",
+  "scipy>=1.10,<2",
+  "threadpoolctl>=3.1,<4",
+]
+
+[project.optional-dependencies]
+local = ["sentence-transformers>=3,<6"]
+umap = ["umap-learn>=0.5.6,<1"]
+zh = ["jieba>=0.42.1,<1"]
+dev = ["jsonschema>=4.19,<5", "pytest>=7.4,<10", "ruff>=0.8,<1"]
+
+[project.scripts]
+collapse-atlas = "collapse_atlas.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--strict-markers --strict-config"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100

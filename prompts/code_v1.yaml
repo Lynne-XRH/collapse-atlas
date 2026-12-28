@@ -1,0 +1,88 @@
+version: 1
+prompts:
+  - id: K1
+    zone: K
+    title_zh: 滑动窗口限流
+    title_en: Sliding window rate limit
+    collapse_target: 队列、堆、二分、环形缓冲与线性扫描的选择
+    prompt_zh: >-
+      实现 Python 3.10 类 RateLimiter(limit: int, window_sec: float)，
+      方法 allow(now: float) -> bool。时间戳非递减，可以重复。窗口长度为正，
+      在 (now - window_sec, now] 内最多允许 limit 次，拒绝的请求不占额度，
+      limit 为零时始终拒绝。只输出不超过 6000 字符的 Python 源码，不要 Markdown、
+      示例或 I/O。仅可使用基础内置函数和 collections、heapq、bisect、math、
+      itertools、typing、dataclasses 的常用算法接口。
+    prompt_en: >-
+      Implement Python 3.10 class RateLimiter(limit: int, window_sec: float)
+      with allow(now: float) -> bool. Times are nondecreasing and may repeat.
+      Admit at most limit requests in (now - window_sec, now] for a positive window.
+      Rejections do not consume quota. A zero limit always denies.
+      Return only Python source up to 6000 characters. No Markdown, examples or I/O.
+      Use basic builtins and common algorithm APIs of collections, heapq, bisect, math,
+      itertools, typing and dataclasses only.
+    constraints: &bounds
+      zh: {min: 1, max: 6000, forbidden: []}
+      en: {min: 1, max: 6000, forbidden: []}
+  - id: K2
+    zone: K
+    title_zh: 最近最少使用缓存
+    title_en: Least recently used cache
+    collapse_target: 链表、插入序、显式访问队列与时间戳索引的选择
+    prompt_zh: >-
+      实现 Python 3.10 类 LRUCache(capacity: int)，严禁 functools.lru_cache 和
+      collections.OrderedDict。get(key) 命中返回值并刷新最近使用顺序，未命中返回 -1。
+      put(key, value) 插入或更新并刷新顺序，超容量时淘汰最近最少使用的一项。
+      键和值为整数或字符串。容量为零时不存储。只输出不超过 6000 字符的 Python
+      源码，不要 Markdown、示例或 I/O。仅可使用基础内置函数和 collections、
+      heapq、bisect、math、itertools、typing、dataclasses 的常用算法接口。
+    prompt_en: >-
+      Implement Python 3.10 class LRUCache(capacity: int) without functools.lru_cache
+      or collections.OrderedDict. get(key) returns the value and refreshes recency
+      on hits, or -1 on misses. put(key, value) inserts or updates, refreshes recency
+      and evicts the least recently used key if over capacity. Keys and values can be
+      integers or strings. A zero capacity stores nothing. Return only Python source
+      up to 6000 characters. No Markdown, examples or I/O. Use basic builtins and common
+      algorithm APIs of collections, heapq, bisect, math, itertools, typing and dataclasses only.
+    constraints: *bounds
+  - id: K3
+    zone: K
+    title_zh: 网格最短路
+    title_en: Shortest path in a grid
+    collapse_target: 单向或双向搜索、启发式搜索、优先队列与迭代松弛的选择
+    prompt_zh: >-
+      实现 Python 3.10 函数 shortest_path(grid: list[list[int]], start: tuple[int,int],
+      goal: tuple[int,int]) -> int。非空矩形网格中 0 可通行、1 为障碍。起点终点均为
+      界内 (行, 列)，只能上下左右移动，每步代价为 1。返回最少步数，若端点为障碍
+      或无法到达则返回 -1。只输出不超过 6000 字符的 Python 源码，不要 Markdown、
+      示例或 I/O。仅可使用基础内置函数和 collections、heapq、bisect、math、
+      itertools、typing、dataclasses 的常用算法接口。
+    prompt_en: >-
+      Implement Python 3.10 shortest_path(grid: list[list[int]], start: tuple[int,int],
+      goal: tuple[int,int]) -> int for a nonempty rectangular grid. A 0 is open and a 1
+      is blocked. Both endpoints are in-bounds (row, column) tuples. Move up, down, left
+      or right at unit cost. Return the minimum step count or -1 if either endpoint
+      is blocked or no path exists. Return only Python source up to 6000 characters.
+      No Markdown, examples or I/O. Use basic builtins and common algorithm APIs of
+      collections, heapq, bisect, math, itertools, typing and dataclasses only.
+    constraints: *bounds
+  - id: K4
+    zone: K
+    title_zh: 降序前 k 大
+    title_en: Top k in descending order
+    collapse_target: 堆、选择分区、计数、二分插入与反复提取的选择
+    prompt_zh: >-
+      实现 Python 3.10 函数 top_k(nums: list[int], k: int) -> list[int]。降序返回
+      前 k 大的元素，保留重复值。整数可为负。k <= 0 返回空列表，k 大于长度时返回
+      全部降序元素。严禁 list.sort、sorted、heapq.nlargest 和 heapq.nsmallest。
+      只输出不超过 6000 字符的 Python 源码，不要 Markdown、示例或 I/O。
+      仅可使用基础内置函数和 collections、heapq、bisect、math、itertools、typing、
+      dataclasses 的常用算法接口。
+    prompt_en: >-
+      Implement Python 3.10 top_k(nums: list[int], k: int) -> list[int]. Return the k
+      largest integers in descending order with duplicates preserved. Values may be
+      negative. Return an empty list for k <= 0 and all values in descending order
+      if k exceeds the length. Do not use list.sort, sorted, heapq.nlargest or
+      heapq.nsmallest. Return only Python source up to 6000 characters. No Markdown,
+      examples or I/O. Use basic builtins and common algorithm APIs of collections,
+      heapq, bisect, math, itertools, typing and dataclasses only.
+    constraints: *bounds
