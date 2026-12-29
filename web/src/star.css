@@ -566,6 +566,10 @@
     grid-template-columns: 1fr 1fr;
     gap: 6px 12px;
   }
+  .sm-stats span {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
   .sm-inspector {
     display: block;
   }

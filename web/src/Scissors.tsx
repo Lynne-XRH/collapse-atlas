@@ -1,31 +1,32 @@
 import { useState } from 'react'
 import { ArrowRight, ChevronDown, Info } from 'lucide-react'
 import type { Gap, Research } from './types'
+import { useT, type Translate } from './i18n'
+import { useLabels } from './labels'
 import './pairs.css'
 
 type Paired = Gap & { gap: number; vs_en: number; vs_zh: number }
 const signed = (x: number, digits = 3) => (x > 0 ? '+' : '') + x.toFixed(digits)
 const code = (i: number) => String(i + 1).padStart(2, '0')
-const significant = (r: Gap) => (r.significant === null ? '未检验' : r.significant ? '显著' : '不显著')
+const significant = (r: Gap, t: Translate) =>
+  r.significant === null
+    ? t('Untested', '未检验')
+    : r.significant
+      ? t('Significant', '显著')
+      : t('Not significant', '不显著')
 const paired = (r: Gap): r is Paired =>
   r.n_pairs > 0 && r.gap !== null && r.vs_en !== null && r.vs_zh !== null
-const interval = (r: Paired) =>
-  r.ci95.gap ? '[' + r.ci95.gap.map((x) => x.toFixed(3)).join(', ') + ']' : '未计算区间'
-const summary = (r: Paired) =>
-  r.model_key +
-  ' · EN ' +
-  r.vs_en.toFixed(4) +
-  ' → ZH ' +
-  r.vs_zh.toFixed(4) +
-  ' · Δ ' +
-  signed(r.gap, 4) +
-  ' · ' +
-  interval(r) +
-  ' · ' +
-  significant(r) +
-  ' · ' +
-  r.n_pairs +
-  ' 对'
+const interval = (r: Paired, t: Translate) =>
+  r.ci95.gap ? '[' + r.ci95.gap.map((x) => x.toFixed(3)).join(', ') + ']' : t('No CI available', '未计算区间')
+const summary = (r: Paired, t: Translate) =>
+  [
+    r.model_key,
+    `EN ${r.vs_en.toFixed(4)} → ZH ${r.vs_zh.toFixed(4)}`,
+    `Δ ${signed(r.gap, 4)}`,
+    interval(r, t),
+    significant(r, t),
+    `${r.n_pairs} ${t(r.n_pairs === 1 ? 'pair' : 'pairs', '对')}`,
+  ].join(' · ')
 
 function tickLimit(raw: number) {
   const base = 10 ** Math.floor(Math.log10(raw || 1))
@@ -56,6 +57,7 @@ interface PlotProps {
 }
 
 function Slope({ rows, selected, select }: PlotProps) {
+  const t = useT()
   const height = Math.max(275, rows.length * 31)
   const max = tickLimit(Math.max(...rows.flatMap((r) => [r.vs_en, r.vs_zh])))
   const y = (x: number) => height * (1 - x / max)
@@ -72,14 +74,14 @@ function Slope({ rows, selected, select }: PlotProps) {
   return (
     <section className="panel pair-slope">
       <div className="pair-title">
-        <h2>语言斜率图</h2>
+        <h2>{t('Scores by language', '语言斜率图')}</h2>
         <span className="pair-muted">Vendi Score</span>
       </div>
       <div className="pair-slope-frame">
         <div className="pair-slope-caption">
-          <span>英文 EN</span>
+          <span>{t('English (EN)', '英文 EN')}</span>
           <ArrowRight size={15} />
-          <span>中文 ZH</span>
+          <span>{t('Chinese (ZH)', '中文 ZH')}</span>
         </div>
         <div className="pair-slope-plot" style={{ height }}>
           {[0, 1, 2, 3, 4].map((step) => (
@@ -89,6 +91,7 @@ function Slope({ rows, selected, select }: PlotProps) {
           ))}
           {rows.map((r, i) => {
             const isActive = r.model_key === selected
+            const detail = summary(r, t)
             const a = y(r.vs_en),
               b = y(r.vs_zh)
             return (
@@ -96,7 +99,7 @@ function Slope({ rows, selected, select }: PlotProps) {
                 className="pair-thread"
                 key={r.model_key}
                 data-selected={isActive}
-                title={summary(r)}
+                title={detail}
                 onMouseEnter={() => select(r.model_key)}
                 onClick={() => select(r.model_key)}
               >
@@ -135,7 +138,7 @@ function Slope({ rows, selected, select }: PlotProps) {
                 <button
                   className="pair-end-en"
                   style={{ top: en[i] }}
-                  aria-label={summary(r)}
+                  aria-label={detail}
                   aria-pressed={isActive}
                   onFocus={() => select(r.model_key)}
                 >
@@ -145,7 +148,7 @@ function Slope({ rows, selected, select }: PlotProps) {
                 <button
                   className="pair-end-zh"
                   style={{ top: zh[i] }}
-                  aria-label={summary(r)}
+                  aria-label={detail}
                   aria-pressed={isActive}
                   onFocus={() => select(r.model_key)}
                 >
@@ -168,16 +171,17 @@ function Slope({ rows, selected, select }: PlotProps) {
 }
 
 function Forest({ rows, selected, select }: PlotProps) {
+  const t = useT()
   const max = tickLimit(Math.max(...rows.flatMap((r) => [r.gap, ...(r.ci95.gap ?? [])]).map(Math.abs)))
   const position = (v: number) => (v / max + 1) * 50 + '%'
   return (
     <section className="panel pair-forest">
       <div className="pair-title">
-        <h2>配对差值</h2>
+        <h2>{t('Paired differences', '配对差值')}</h2>
         <span className="pair-muted">Δ VS · ZH − EN</span>
       </div>
       <div className="pair-forest-head">
-        <span>模型 / 有效配对</span>
+        <span>{t('Model / Valid pairs', '模型 / 有效配对')}</span>
         <div className="pair-forest-ticks">
           <span>−{max}</span>
           <span>0</span>
@@ -187,12 +191,13 @@ function Forest({ rows, selected, select }: PlotProps) {
       </div>
       {rows.map((r, i) => {
         const ci = r.ci95.gap
+        const detail = summary(r, t)
         return (
           <button
             key={r.model_key}
             className="pair-forest-row"
-            aria-label={summary(r)}
-            title={summary(r)}
+            aria-label={detail}
+            title={detail}
             aria-pressed={selected === r.model_key}
             onMouseEnter={() => select(r.model_key)}
             onFocus={() => select(r.model_key)}
@@ -204,7 +209,7 @@ function Forest({ rows, selected, select }: PlotProps) {
                 <b>{r.model_key}</b>
                 <small>
                   n = {r.n_pairs}
-                  <em data-significant={r.significant}>{significant(r)}</em>
+                  <em data-significant={r.significant}>{significant(r, t)}</em>
                 </small>
               </span>
             </span>
@@ -219,7 +224,7 @@ function Forest({ rows, selected, select }: PlotProps) {
             </span>
             <span className="pair-stats">
               <strong>{signed(r.gap)}</strong>
-              <small>{interval(r)}</small>
+              <small>{interval(r, t)}</small>
             </span>
           </button>
         )
@@ -227,8 +232,10 @@ function Forest({ rows, selected, select }: PlotProps) {
       <div className="pair-note">
         <Info size={15} aria-hidden />
         <div>
-          正值表示中文侧 VS 更高。圆点为实测差值，横线为配对 Bootstrap 95% 区间。 区间严格排除 0
-          时标为显著。有限样本重采样可能使区间偏离圆点。
+          {t(
+            'Positive values indicate a higher Vendi Score in Chinese. Each dot shows the observed difference. The line shows the 95% paired bootstrap confidence interval. A difference is significant if the interval excludes zero. With limited samples, the interval can fall to one side of the dot.',
+            '正值表示中文侧 VS 更高。圆点为实测差值，横线为配对 Bootstrap 95% 区间。区间严格排除 0 时标为显著。有限样本重采样可能使区间偏离圆点。',
+          )}
         </div>
       </div>
     </section>
@@ -236,13 +243,17 @@ function Forest({ rows, selected, select }: PlotProps) {
 }
 
 function PairedCharts({ gaps }: { gaps: Gap[] }) {
+  const t = useT()
   const rows = gaps.filter(paired).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap))
   const missing = gaps.filter((r) => !paired(r))
   const [selected, select] = useState(rows[0]?.model_key)
   if (!rows.length)
     return (
       <p className="panel pair-empty">
-        暂无有效配对。所选题目和干预组需要中英两侧都有效的相同样本序号。
+        {t(
+          'No valid pairs. For the selected prompt and sampling method, a pair needs valid responses in both languages at the same sample index.',
+          '暂无有效配对。所选题目和干预组需要中英两侧都有效的相同样本序号。',
+        )}
       </p>
     )
   const props = { rows, selected, select }
@@ -254,7 +265,8 @@ function PairedCharts({ gaps }: { gaps: Gap[] }) {
       </div>
       {!!missing.length && (
         <p className="pair-excluded">
-          缺少有效配对，未计入图表 · {missing.map((r) => r.model_key).join('、')}
+          {t('Omitted for lack of valid pairs', '缺少有效配对，未计入图表')} ·{' '}
+          {missing.map((r) => r.model_key).join(t(', ', '、'))}
         </p>
       )}
     </>
@@ -262,6 +274,8 @@ function PairedCharts({ gaps }: { gaps: Gap[] }) {
 }
 
 export default function Scissors({ data }: { data: Research }) {
+  const t = useT()
+  const { armLabels } = useLabels()
   const { gaps } = data.metrics
   const arms = [...new Set(gaps.map((g) => g.intervention))]
   const [arm, setArm] = useState(arms.includes('default') ? 'default' : arms[0])
@@ -274,20 +288,29 @@ export default function Scissors({ data }: { data: Research }) {
     <div className="pair-page">
       <div className="page-head">
         <div>
-          <div className="eyebrow">04 / EN–ZH SCISSORS</div>
-          <h1 className="page-title">中英剪刀差</h1>
-          <p className="subtitle">同一模型从英文切换到中文，解空间拓宽了还是收窄了？</p>
+          <div className="eyebrow">{t('04 / EN–ZH COMPARISON', '04 / EN–ZH SCISSORS')}</div>
+          <h1 className="page-title">{t('Language gap', '中英剪刀差')}</h1>
+          <p className="subtitle">
+            {t(
+              'How does response diversity change for each model when the prompt switches from English to Chinese?',
+              '同一模型从英文切换到中文，解空间拓宽了还是收窄了？',
+            )}
+          </p>
         </div>
         <div className="pair-filters">
           <label>
-            题目
+            {t('Prompt', '题目')}
             <span>
-              <select aria-label="题目" value={current} onChange={(e) => setPrompt(e.target.value)}>
+              <select
+                aria-label={t('Prompt', '题目')}
+                value={current}
+                onChange={(e) => setPrompt(e.target.value)}
+              >
                 {data.atlas.prompts
                   .filter((p) => ids.has(p.id))
                   .map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.id} · {p.title_zh}
+                      {p.id} · {t(p.title_en, p.title_zh)}
                     </option>
                   ))}
               </select>
@@ -295,12 +318,16 @@ export default function Scissors({ data }: { data: Research }) {
             </span>
           </label>
           <label>
-            干预组
+            {t('Sampling method', '干预组')}
             <span>
-              <select aria-label="干预组" value={arm} onChange={(e) => setArm(e.target.value)}>
+              <select
+                aria-label={t('Sampling method', '干预组')}
+                value={arm}
+                onChange={(e) => setArm(e.target.value)}
+              >
                 {arms.map((a) => (
                   <option key={a} value={a}>
-                    {a === 'default' ? '默认采样' : a}
+                    {armLabels[a] ?? a}
                   </option>
                 ))}
               </select>

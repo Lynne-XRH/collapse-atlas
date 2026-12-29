@@ -305,6 +305,8 @@
 }
 .tr-point code {
   top: -2px;
+  background: var(--paper);
+  pointer-events: none;
 }
 .tr-point[aria-pressed='true'] {
   background: var(--blue);
@@ -314,6 +316,13 @@
   color: var(--blue);
   font-weight: 700;
 }
+.tr-plot[data-dense='true'] .tr-point:not(:hover, :focus-visible, [aria-pressed='true']) code {
+  display: none;
+}
+.tr-point:is(:hover, :focus-visible) {
+  z-index: 2;
+}
+
 .tr-point.frontier {
   outline: 1px solid var(--blue);
   outline-offset: 4px;
@@ -502,6 +511,11 @@
   border-block: 1px solid var(--line);
   padding-block: 16px;
 }
+.cross-kpi > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
 .cross-backend {
   font: 12px/1.9 var(--mono);
   overflow-wrap: anywhere;
@@ -523,6 +537,12 @@
   width: 100%;
   max-width: 310px;
   margin: auto;
+}
+.cross-compare[data-dense='true'] svg {
+  margin-top: 0;
+}
+.cross-compare[data-dense='true'] g:not(:hover) .cross-point + text {
+  display: none;
 }
 .cross text {
   font: 10px var(--mono);
@@ -591,7 +611,8 @@
     padding-inline: 7px;
   }
   .tr-controls button {
-    height: 36px;
+    min-height: 36px;
+    white-space: normal;
     align-self: end;
   }
   .tr-readouts {
@@ -626,17 +647,14 @@
     grid-column: 1/-1;
   }
   .iv-row > code:before {
-    content: '有效 / 总数　';
+    content: attr(data-label) '　';
   }
   .iv-measure:before {
-    content: '归一化 VS';
+    content: attr(data-label);
     display: block;
     font-size: 11px;
     margin-bottom: 6px;
     color: var(--muted);
-  }
-  .iv-measure + .iv-measure:before {
-    content: '有效合规率';
   }
   .iv-measure > div:first-child {
     flex-wrap: wrap;
@@ -670,5 +688,8 @@
   .cross-kpi {
     font-size: 11px;
     gap: 7px;
+  }
+  .cross-kpi strong {
+    font-size: clamp(14px, 4.75vw, 19px);
   }
 }

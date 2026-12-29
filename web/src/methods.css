@@ -6,6 +6,7 @@
 }
 .appendix {
   padding: 5px clamp(22px, 3vw, 45px);
+  overflow-wrap: anywhere;
 }
 .appendix section {
   padding: 28px 0;
@@ -76,6 +77,8 @@
   display: flex;
   width: 100%;
   justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
   margin-top: 8px;
   gap: 10px;
   padding: 10px;

@@ -30,10 +30,10 @@ const browser = await chromium.launch({ executablePath: chrome, headless: true }
 const errors = []
 const cases = []
 try {
-  async function open(width, hash, transform) {
+  async function open(width, hash, transform, locale = 'zh-CN') {
     const page = await browser.newPage({
       viewport: { width, height: width > 900 ? 1030 : 844 },
-      locale: 'zh-CN',
+      locale,
     })
     // Local file downloads can be delayed by host scheduling on busy CI workers.
     // This is a browser wait budget, independent of the code grader's two seconds.
@@ -97,14 +97,25 @@ try {
         await snap(page, tab + width)
         if (tab === 'overview') {
           assert.equal(await page.locator('.ov-tracks a').count(), 4)
-          assert.equal(await page.locator('.rank-row').count(), 4)
+          const rows = page.locator('.aa-table tbody tr')
+          const firstScore = rows.first().locator('.aa-num').first()
+          assert.equal(await rows.count(), 4)
           assert.equal(await page.locator('.dot-mark').count(), 4)
           assert.equal(await page.locator('.zone-grid article').count(), 4)
           assert.equal(await page.locator('.unobserved').count(), 3)
-          assert.equal(await page.locator('.rank-score').first().textContent(), '0.990')
-          await page.locator('.ov-lang button').last().click()
-          assert.equal(await page.locator('.rank-score').first().textContent(), '0.839')
-          await page.locator('.rank-row').first().click()
+          // The AA leaderboard shows raw mean VS. The initial filter combines ZH and EN.
+          assert.equal(await firstScore.textContent(), '27.52')
+          const filter = page.locator('.ov-lang button')
+          await filter.nth(1).click()
+          assert.equal(await firstScore.textContent(), '29.70')
+          await page.locator('.ui-language button[lang="en"]').click()
+          assert.equal(await filter.nth(1).getAttribute('aria-pressed'), 'true')
+          assert.equal(await firstScore.textContent(), '29.70')
+          await snap(page, 'english-overview' + width)
+          await page.locator('.ui-language button[lang="zh-CN"]').click()
+          await filter.last().click()
+          assert.equal(await firstScore.textContent(), '25.34')
+          await rows.first().click()
           await page.locator('dialog[open]').waitFor()
           await page.keyboard.press('Escape')
           await page.locator('.theme').click()
@@ -222,6 +233,22 @@ try {
       }
       await page.close()
     }
+  if (!solo) {
+    const { page } = await open(390, 'overview', undefined, 'fr-FR')
+    const language = () => page.locator('html').getAttribute('lang')
+    assert.equal(await language(), 'en')
+    await page.locator('.ui-language button[lang="zh-CN"]').click()
+    await page.reload()
+    await page.getByRole('heading', { name: pages.overview }).waitFor()
+    assert.equal(await language(), 'zh-CN')
+    await page.goto(url + '?ui=en#crosscheck')
+    await page.locator('#crosscheck').waitFor()
+    assert.equal(await language(), 'en')
+    await page.goto(url + '#map')
+    await page.getByRole('heading', { name: pages.map }).waitFor()
+    assert.equal(await language(), 'zh-CN')
+    await page.close()
+  }
   if (!solo) {
     // Isolated browser fixture only. Never write invented treatment results to a deployment.
     const { page } = await open(390, 'intervention', (m) => {

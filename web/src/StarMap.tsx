@@ -11,41 +11,31 @@ import {
   X,
 } from 'lucide-react'
 import type { AtlasPrompt, Group, Lang, Point, Research } from './types'
+import { useT } from './i18n'
+import { useLabels } from './labels'
 import './star.css'
 
-const ZONES: Record<string, string> = {
-  A: '语言与审美表达',
-  B: '现实策略与工程设计',
-  C: '反事实与因果推演',
-  D: '向量边缘与知识边界',
+const rules: Record<string, [string, string]> = {
+  not_but: ['Contrastive phrasing', '否定转折'],
+  not_only: ['“Not only” construction', '递进转折'],
+  more_than_just: ['“More than just” construction', 'More than just'],
+  moral_ending: ['Closing moral', '哲理尾句'],
+  parallel_triad: ['Three parallel clauses', '三段排比'],
+  marker_cluster: ['Cluster of stock phrases', '标记词集群'],
+  too_short: ['Too short', '篇幅过短'],
+  too_long: ['Too long', '篇幅过长'],
+  forbidden: ['Prohibited term', '出现禁词'],
+  sentence_count: ['Wrong sentence count', '句数不符'],
+  coined_word: ['Invalid word format', '造词格式'],
+  gibberish: ['Possible garbled text', '疑似乱码'],
+  wrong_language: ['Wrong language', '语种不符'],
+  severe_overlength: ['Far over length limit', '严重超长'],
+  empty: ['Empty response', '空回复'],
+  refusal: ['Possible refusal', '疑似拒答'],
+  truncated: ['Truncated response', '回复截断'],
+  intervention_parse: ['Could not parse intervention', '干预解析失败'],
 }
-const ARMS: Record<string, string> = {
-  default: '默认采样',
-  high_temp: '高温采样',
-  verbalized_sampling: '概率表述采样',
-  random_anchor: '随机锚点',
-}
-const RULES: Record<string, string> = {
-  not_but: '否定转折',
-  not_only: '递进转折',
-  more_than_just: 'More than just',
-  moral_ending: '哲理尾句',
-  parallel_triad: '三段排比',
-  marker_cluster: '标记词集群',
-  too_short: '篇幅过短',
-  too_long: '篇幅过长',
-  forbidden: '出现禁词',
-  sentence_count: '句数不符',
-  coined_word: '造词格式',
-  gibberish: '疑似乱码',
-  wrong_language: '语种不符',
-  severe_overlength: '严重超长',
-  empty: '空回复',
-  refusal: '疑似拒答',
-  truncated: '回复截断',
-  intervention_parse: '干预解析失败',
-}
-const label = (id: number | null) => (id == null ? '未归簇' : 'B' + String(id).padStart(2, '0'))
+const basinLabel = (id: number) => 'B' + String(id).padStart(2, '0')
 const unique = <T,>(items: T[]) => [...new Set(items)]
 type Cell = { group: Group; points: Point[] }
 type Spotlight = 'soft' | 'hard' | 'missing' | null
@@ -219,13 +209,14 @@ function Diagram({
   ranges: boolean
   spot: Spotlight
 }) {
+  const t = useT()
   const dot = plot.dots.find((d) => d.point === active)
   const basin = plot.basins.find((b) => b.id === active.basin)
   if (!dot) return null
   const { x, y } = dot
-  const side = x > width - 145 ? -1 : 1
+  const side = x > width / 2 ? -1 : 1
   const offset = y < 65 ? 28 : -28
-  const badge = active.basin === null ? '排除' : label(active.basin)
+  const badge = active.basin === null ? t('Excluded', '排除') : basinLabel(active.basin)
   const caption = badge + ' · #' + active.sample_idx
   const badgeWidth = Math.max(80, caption.length * 7 + 12)
   const color = active.invalid ? 'var(--red)' : 'var(--blue)'
@@ -288,43 +279,51 @@ function Field({
 }
 
 function Reply({ active, group, medoid }: { active: Point; group: Group; medoid?: Point }) {
+  const t = useT()
+  const describe = (id: string) => (Object.hasOwn(rules, id) ? t(...rules[id]) : id)
   const sample = group.samples.find((s) => s.sample_idx === active.sample_idx)
   const hard = sample?.audit.hard_flags ?? []
   const soft = sample?.audit.soft_flags ?? []
-  const rules = sample?.structure?.patterns
+  const patterns = sample?.structure?.patterns
   return (
     <div className="sm-answer">
       <div className="sm-badges">
-        <span className="sm-basin">{label(active.basin)}</span>
-        {!active.projected && <span>未投影</span>}
-        {medoid === active && <span className="sm-basin">簇中心</span>}
-        {!active.invalid && !active.compliance_violation && <span>通过审计</span>}
+        <span className="sm-basin">
+          {active.basin === null ? t('Unclustered', '未归簇') : basinLabel(active.basin)}
+        </span>
+        {!active.projected && <span>{t('Unprojected', '未投影')}</span>}
+        {medoid === active && <span className="sm-basin">{t('Medoid', '簇中心')}</span>}
+        {!active.invalid && !active.compliance_violation && <span>{t('Passed audit', '通过审计')}</span>}
         {active.invalid && (
           <span className="sm-flag">
-            硬排除 · {hard.map((id) => RULES[id] || id).join(' / ') || '不计分'}
+            {t('Excluded', '硬排除')} · {hard.map(describe).join(' / ') || t('Unscored', '不计分')}
           </span>
         )}
         {active.compliance_violation && (
           <span className="sm-flag">
-            软提醒 · {soft.map((id) => RULES[id] || id).join(' / ') || '约束偏差'}
+            {t('Soft flag', '软提醒')} · {soft.map(describe).join(' / ') || t('Constraint violation', '约束偏差')}
           </span>
         )}
       </div>
-      <p className="sm-text" lang={active.lang}>
-        {active.text.trim() ? active.text : '（空回复）'}
+      <p className="sm-text" lang={active.text.trim() ? active.lang : undefined}>
+        {active.text.trim() ? active.text : t('(Empty response)', '（空回复）')}
       </p>
       <div className="sm-diagnostic">
-        <span>AI 腔规则</span>
+        <span>{t('Writing patterns', 'AI 腔规则')}</span>
         <b>
-          {!rules ? '未统计' : rules.length ? rules.map((id) => RULES[id] || id).join('、') : '未命中'}
+          {!patterns
+            ? t('Not measured', '未统计')
+            : patterns.map(describe).join(t(', ', '、')) || t('None detected', '未命中')}
         </b>
       </div>
       {medoid && (
         <div className="sm-medoid">
           <div>
-            <Crosshair size={13} /> 中心样本 <strong>#{medoid.sample_idx}</strong>
+            <Crosshair size={13} /> {t('Cluster medoid', '中心样本')} <strong>#{medoid.sample_idx}</strong>
           </div>
-          <p lang={medoid.lang}>{medoid === active ? '当前回复即该簇中心。' : medoid.text}</p>
+          <p lang={medoid === active ? undefined : medoid.lang}>
+            {medoid === active ? t('This response is the cluster medoid.', '当前回复即该簇中心。') : medoid.text}
+          </p>
         </div>
       )}
     </div>
@@ -332,17 +331,18 @@ function Reply({ active, group, medoid }: { active: Point; group: Group; medoid?
 }
 
 function Frequent({ group }: { group: Group }) {
+  const t = useT()
   const terms = group.diversity?.top_terms.slice(0, 5) || []
   return (
     <section className="sm-terms">
       <div className="sm-section-title">
-        <h3>高频词项</h3>
-        <span>TOP 5 · 次数</span>
+        <h3>{t('Frequent terms', '高频词项')}</h3>
+        <span>{t('TOP 5 · COUNT', 'TOP 5 · 次数')}</span>
       </div>
       {terms.length ? (
         terms.map(({ text, count }) => (
           <div className="sm-term" key={text}>
-            <span title={text}>{text}</span>
+            <span title={text} lang={group.lang}>{text}</span>
             <div>
               <i style={{ width: `${(100 * count) / terms[0].count}%` }} />
             </div>
@@ -350,13 +350,14 @@ function Frequent({ group }: { group: Group }) {
           </div>
         ))
       ) : (
-        <p>无可统计词项</p>
+        <p>{t('No terms to display.', '无可统计词项')}</p>
       )}
     </section>
   )
 }
 
 function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projection: string }) {
+  const t = useT()
   const { group, points } = cell
   const d = group.diversity
   const target = useRef<HTMLDivElement>(null)
@@ -384,7 +385,13 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
   const soft = points.filter((p) => p.compliance_violation).length
   const missing = points.length - plot.dots.length
   const available = points.filter((p) => matches(p, spot))
-  if (!active) return <article className="panel sm-empty">{group.model_key} 暂无样本。</article>
+  const pinLabel = pinned ? t('Unpin sample', '取消固定') : t('Pin sample', '固定样本')
+  if (!active)
+    return (
+      <article className="panel sm-empty">
+        {t(`No samples for ${group.model_key}.`, `${group.model_key} 暂无样本。`)}
+      </article>
+    )
 
   function move(step: number) {
     const index = available.indexOf(active)
@@ -432,19 +439,19 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
         <h2>{group.model_key}</h2>
         <div className="sm-stats">
           <span>
-            有效样本{' '}
+            {t('Valid', '有效样本')}{' '}
             <b>
               {group.n_valid}/{group.n}
             </b>
           </span>
           <span>
-            Vendi <b>{d?.vendi_score.toFixed(2) ?? '—'}</b>
+            {t('Vendi Score', 'Vendi')} <b>{d?.vendi_score.toFixed(2) ?? '—'}</b>
           </span>
           <span>
-            吸引子 <b>{d?.attractor_count ?? '—'}</b>
+            {t('Attractors', '吸引子')} <b>{d?.attractor_count ?? '—'}</b>
           </span>
           <span>
-            最大簇 <b>{d ? (d.top1_basin_share * 100).toFixed(1) + '%' : '—'}</b>
+            {t('Largest cluster', '最大簇')} <b>{d ? (d.top1_basin_share * 100).toFixed(1) + '%' : '—'}</b>
           </span>
         </div>
       </div>
@@ -452,7 +459,8 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
         <div className="sm-chart">
           <div className="sm-legend">
             <span>
-              {projection.toUpperCase()} · {plot.dots.length} 个投影点
+              {projection.toUpperCase()} · {plot.dots.length}{' '}
+              {t(plot.dots.length === 1 ? 'projected point' : 'projected points', '个投影点')}
             </span>
             <div>
               {missing > 0 && (
@@ -461,12 +469,12 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
                   onClick={() => highlight('missing')}
                   aria-pressed={spot === 'missing'}
                 >
-                  未投影 {missing}
+                  {t('Unprojected', '未投影')} {missing}
                 </button>
               )}
               <button type="button" onClick={() => setRanges((v) => !v)} aria-pressed={ranges}>
                 <CircleDot size={14} />
-                簇范围
+                {t('Clusters', '簇范围')}
               </button>
               <button
                 type="button"
@@ -475,7 +483,7 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
                 aria-pressed={spot === 'soft'}
               >
                 <i className="sm-diamond" />
-                软提醒 {soft}
+                {t('Soft flags', '软提醒')} {soft}
               </button>
               <button
                 type="button"
@@ -484,7 +492,7 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
                 aria-pressed={spot === 'hard'}
               >
                 <X size={14} />
-                硬排除 {hard}
+                {t('Excluded', '硬排除')} {hard}
               </button>
             </div>
           </div>
@@ -496,7 +504,10 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
                 viewBox={`0 0 ${width} ${height}`}
                 tabIndex={0}
                 role="group"
-                aria-label="联合投影，左右键切换样本，回车固定，Esc 解除"
+                aria-label={t(
+                  'Joint projection. Use the left and right arrow keys to browse samples, Enter to pin and Esc to unpin.',
+                  '联合投影，左右键切换样本，回车固定，Esc 解除',
+                )}
                 onMouseMove={(e) => inspect(e, false)}
                 onClick={(e) => inspect(e, true)}
                 onKeyDown={keys}
@@ -505,33 +516,44 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
                 <Diagram {...{ plot, active, width, height, ranges, spot }} />
               </svg>
             ) : (
-              <p className="sm-empty">本组没有可投影的向量。仍可在样本栏查阅原文。</p>
+              <p className="sm-empty">
+                {t(
+                  'No vectors to plot for this group. You can still read the original responses in the sample panel.',
+                  '本组没有可投影的向量。仍可在样本栏查阅原文。',
+                )}
+              </p>
             )}
           </div>
           <div className="sm-foot">
             <span>
-              {active.projected ? `X ${active.x.toFixed(5)}   Y ${active.y.toFixed(5)}` : '无坐标'}
+              {active.projected
+                ? `X ${active.x.toFixed(5)}   Y ${active.y.toFixed(5)}`
+                : t('No coordinates', '无坐标')}
             </span>
             {active.basin !== null && (
               <span>
-                {label(active.basin)} · {count} 条回答
+                {basinLabel(active.basin)} · {count} {t(count === 1 ? 'response' : 'responses', '条回答')}
               </span>
             )}
-            <span>{spot ? '再次点按标签可清除高亮' : '点击固定，重复点击可轮换重叠样本'}</span>
+            <span>
+              {spot
+                ? t('Select the same filter again to clear the highlight.', '再次点按标签可清除高亮')
+                : t('Click to pin. Click again to cycle through overlapping samples.', '点击固定，重复点击可轮换重叠样本')}
+            </span>
           </div>
         </div>
         <aside className="sm-inspector">
           <section className="sm-record">
             <div className="sm-head">
               <h3>
-                样本原文 <b>#{active.sample_idx}</b>
+                {t('Response', '样本原文')} <b>#{active.sample_idx}</b>
               </h3>
               <div>
                 <button
                   type="button"
                   aria-pressed={pinned}
-                  aria-label={pinned ? '取消固定' : '固定样本'}
-                  title={pinned ? '取消固定' : '固定样本'}
+                  aria-label={pinLabel}
+                  title={pinLabel}
                   onClick={() => setPinned(!pinned)}
                 >
                   {pinned ? <PinOff size={15} /> : <Pin size={15} />}
@@ -539,7 +561,7 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
                 <button
                   type="button"
                   disabled={available.length < 2}
-                  aria-label="上一条样本"
+                  aria-label={t('Previous sample', '上一条样本')}
                   onClick={() => move(-1)}
                 >
                   <ChevronLeft size={15} />
@@ -547,7 +569,7 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
                 <button
                   type="button"
                   disabled={available.length < 2}
-                  aria-label="下一条样本"
+                  aria-label={t('Next sample', '下一条样本')}
                   onClick={() => move(1)}
                 >
                   <ChevronRight size={15} />
@@ -564,6 +586,8 @@ function View({ cell, bounds, projection }: { cell: Cell; bounds: Bounds; projec
 }
 
 export default function StarMap({ data, initialModel }: { data: Research; initialModel?: string }) {
+  const t = useT()
+  const { armLabels, zones } = useLabels()
   const prompts = data.atlas.prompts
   // Follow leaderboard links even if that model was sampled in just one language or arm.
   const [first] = useState(() => {
@@ -607,44 +631,54 @@ export default function StarMap({ data, initialModel }: { data: Research; initia
     [a, b, both, question, lang, arm],
   )
   const bounds = useMemo(() => boundsFor(cells), [cells])
-  if (!question || !a) return <div className="panel sm-empty">本次运行尚无可用的星图数据。</div>
+  if (!question || !a)
+    return (
+      <div className="panel sm-empty">
+        {t('No map data available for this run.', '本次运行尚无可用的星图数据。')}
+      </div>
+    )
   const measured = new Set(prompts.map((p) => p.id))
   return (
     <section className="star-map">
       <div className="page-head">
         <div>
           <div className="eyebrow">02 / ATTRACTOR MAP</div>
-          <h1 className="page-title">吸引子星图</h1>
-          <p className="subtitle">每个点是一条回答。簇范围按原始向量分组，二维距离仅供观察。</p>
+          <h1 className="page-title">{t('Attractor map', '吸引子星图')}</h1>
+          <p className="subtitle">
+            {t(
+              'Each point represents a response. Clusters use the original embeddings. Distances in 2D are approximate.',
+              '每个点是一条回答。簇范围按原始向量分组，二维距离仅供观察。',
+            )}
+          </p>
         </div>
         <div className="sm-switch">
           <button type="button" aria-pressed={!both} onClick={() => setCompare(false)}>
-            单模型
+            {t('Single model', '单模型')}
           </button>
           <button type="button" aria-pressed={both} disabled={!b} onClick={() => setCompare(true)}>
-            双模型对比
+            {t('Compare models', '双模型对比')}
           </button>
         </div>
       </div>
-      <section className="panel sm-filter" aria-label="星图筛选">
+      <section className="panel sm-filter" aria-label={t('Map filters', '星图筛选')}>
         <div className="sm-filter-row">
-          <Field title="基准题目" value={pid} onChange={setPrompt}>
-            {Object.entries(ZONES).map(([zone, name]) => (
+          <Field title={t('Benchmark prompt', '基准题目')} value={pid} onChange={setPrompt}>
+            {Object.entries(zones).map(([zone, name]) => (
               <optgroup label={`Zone ${zone} · ${name}`} key={zone}>
                 {data.bank
                   .filter((q) => q.zone === zone)
                   .map((q) => (
                     <option key={q.id} value={q.id} disabled={!measured.has(q.id)}>
-                      {q.id} · {q.title_zh}
-                      {measured.has(q.id) ? '' : '（未采样）'}
+                      {q.id} · {t(q.title_en, q.title_zh)}
+                      {measured.has(q.id) ? '' : t(' (no samples)', '（未采样）')}
                     </option>
                   ))}
               </optgroup>
             ))}
           </Field>
           <div className="sm-field sm-lang">
-            <span>语种</span>
-            <div className="sm-switch">
+            <span>{t('Sample language', '语种')}</span>
+            <div className="sm-switch" role="group" aria-label={t('Sample language', '语种')}>
               {(['zh', 'en'] as const).map((l) => (
                 <button
                   key={l}
@@ -658,15 +692,15 @@ export default function StarMap({ data, initialModel }: { data: Research; initia
               ))}
             </div>
           </div>
-          <Field title="干预组" value={arm} onChange={setArm}>
+          <Field title={t('Sampling method', '干预组')} value={arm} onChange={setArm}>
             {arms.map((v) => (
               <option key={v} value={v}>
-                {ARMS[v] ?? v}
+                {armLabels[v] ?? v}
               </option>
             ))}
           </Field>
           <Field
-            title={both ? '模型 A' : '模型'}
+            title={both ? t('Model A', '模型 A') : t('Model', '模型')}
             value={a.model_key}
             onChange={(v) => {
               if (v === b?.model_key) setB(a.model_key)
@@ -680,7 +714,7 @@ export default function StarMap({ data, initialModel }: { data: Research; initia
             ))}
           </Field>
           {both && (
-            <Field title="模型 B" value={b.model_key} onChange={setB}>
+            <Field title={t('Model B', '模型 B')} value={b.model_key} onChange={setB}>
               {models
                 .filter((m) => m !== a)
                 .map((m) => (
@@ -696,7 +730,7 @@ export default function StarMap({ data, initialModel }: { data: Research; initia
             onClick={() => setOpen(!open)}
             className="sm-prompt-toggle"
           >
-            {open ? '收起题干' : '查看题干'}
+            {open ? t('Hide prompt', '收起题干') : t('Show prompt', '查看题干')}
             <ChevronDown size={14} />
           </button>
         </div>

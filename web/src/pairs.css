@@ -37,6 +37,7 @@
 .pair-filters label span {
   position: relative;
   display: flex;
+  min-width: 0;
 }
 .pair-filters svg {
   position: absolute;
@@ -202,7 +203,7 @@
   text-align: left;
   position: sticky;
   left: 0;
-  width: 25%;
+  min-width: 168px;
   white-space: nowrap;
 }
 .pair-grid thead th:first-child {
@@ -347,6 +348,9 @@
   position: sticky;
   top: 0;
   background: var(--paper);
+}
+.pair-conditions th + th {
+  padding-left: 8px;
 }
 .pair-conditions td {
   border-top: 1px solid var(--line);
@@ -544,6 +548,7 @@
   margin-top: 5px;
 }
 .pair-forest-row em {
+  display: inline-block;
   font-style: normal;
   margin-left: 9px;
   color: var(--muted);
@@ -671,6 +676,17 @@
   .pair-filters svg {
     right: 6px;
   }
+  .pair-filters:lang(en) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .pair-filters:lang(en) label:first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
+  .pair-filters:lang(en) select {
+    max-width: 100%;
+  }
   .pair-grid {
     border-spacing: 2px;
   }
@@ -685,7 +701,7 @@
     padding: 0 2px;
   }
   .pair-grid tr th:first-child {
-    width: 85px;
+    min-width: 94px;
     white-space: normal;
   }
   .pair-grid tbody th b {
@@ -767,6 +783,7 @@
   }
   .pair-grid .mobile-model {
     display: inline;
-    font-size: 12px;
+    font-family: inherit;
+    font-size: 11px;
   }
 }

@@ -20,6 +20,16 @@ export type Vote = Match & {
 type Source = { model: string; arm: string }
 export type Reveal = ReadonlyMap<string, Source>
 
+// Keep the message pair with the error so a language change can update an open alert.
+export class ArenaError extends Error {
+  readonly english: string
+
+  constructor(english: string, chinese: string) {
+    super(chinese)
+    this.english = english
+  }
+}
+
 function shuffle<T>(input: T[]): T[] {
   const items = input.slice()
   for (let i = items.length - 1; i > 0; i--) {
@@ -36,13 +46,22 @@ function shuffle<T>(input: T[]): T[] {
 function readMatches(prompt: ArenaPrompt, lang: Lang): Duel[] {
   const pool = prompt.pools[lang]
   const byID = new Map(pool.map((item) => [item.id, item]))
-  if (pool.length !== byID.size) throw Error('匿名样本编号重复。')
+  if (pool.length !== byID.size)
+    throw new ArenaError('The anonymous sample IDs contain duplicates.', '匿名样本编号重复。')
   const used = new Set<string>()
   return (prompt.matches?.[lang] ?? []).map(({ left, right }) => {
-    if (left.length !== 5 || right.length !== 5) throw Error('每组必须恰好包含五条回答。')
+    if (left.length !== 5 || right.length !== 5)
+      throw new ArenaError(
+        'Each group must have exactly five responses.',
+        '每组必须恰好包含五条回答。',
+      )
     const resolve = (id: string) => {
       const item = byID.get(id)
-      if (!item || used.has(id)) throw Error('配对清单中存在缺失或重复的样本。')
+      if (!item || used.has(id))
+        throw new ArenaError(
+          'The pairings contain missing or repeated samples.',
+          '配对清单中存在缺失或重复的样本。',
+        )
       used.add(id)
       return item
     }
@@ -112,10 +131,14 @@ function nonempty(value: unknown): value is string {
 
 export function readReveal(arena: ArenaData, data: unknown): Reveal {
   if (!record(data) || data.schema_version !== 1 || data.bundle_id !== arena.bundle_id) {
-    throw Error('揭盲表与当前批次不匹配。')
+    throw new ArenaError(
+      'The reveal file belongs to a different bundle.',
+      '揭盲表与当前批次不匹配。',
+    )
   }
   const answers = data.answers
-  if (!record(answers) || !nonempty(data.run_id)) throw Error('揭盲表格式不完整。')
+  if (!record(answers) || !nonempty(data.run_id))
+    throw new ArenaError('The reveal file is incomplete.', '揭盲表格式不完整。')
   const sources = new Map<string, Source>()
   const identities = new Set<string>()
   for (const prompt of arena.prompts) {
@@ -133,7 +156,10 @@ export function readReveal(arena: ArenaData, data: unknown): Reveal {
           !Number.isSafeInteger(row.sample_idx) ||
           row.sample_idx < 0
         ) {
-          throw Error('揭盲表与匿名样本池不一致。')
+          throw new ArenaError(
+            'The reveal file does not match the anonymous sample pool.',
+            '揭盲表与匿名样本池不一致。',
+          )
         }
         const identity = JSON.stringify([
           prompt.id,
@@ -142,7 +168,11 @@ export function readReveal(arena: ArenaData, data: unknown): Reveal {
           row.intervention,
           row.sample_idx,
         ])
-        if (identities.has(identity)) throw Error('揭盲表含重复的样本身份。')
+        if (identities.has(identity))
+          throw new ArenaError(
+            'The reveal file identifies the same sample twice.',
+            '揭盲表含重复的样本身份。',
+          )
         identities.add(identity)
         sources.set(candidate.id, { model: row.model_key, arm: row.intervention })
       }
@@ -156,11 +186,18 @@ export function readReveal(arena: ArenaData, data: unknown): Reveal {
           !homogeneous(item.left, a.model) ||
           !homogeneous(item.right, b.model)
         ) {
-          throw Error('揭盲表与本批次的配对规则不一致。')
+          throw new ArenaError(
+            'The reveal file does not match these pairings.',
+            '揭盲表与本批次的配对规则不一致。',
+          )
         }
       }
     }
   }
-  if (Object.keys(answers).length !== sources.size) throw Error('揭盲表包含其他批次的数据。')
+  if (Object.keys(answers).length !== sources.size)
+    throw new ArenaError(
+      'The reveal file contains data from another bundle.',
+      '揭盲表包含其他批次的数据。',
+    )
   return sources
 }

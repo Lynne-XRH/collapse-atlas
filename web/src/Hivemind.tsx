@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown, Crosshair, Info, Pin, PinOff } from 'lucide-react'
 import type { HivePair, Lang, Research } from './types'
-import { label } from './statistics'
+import { useT, type Translate } from './i18n'
+import { useLabels } from './labels'
 import './pairs.css'
 
 type Metric = 'mean_cosine' | 'centroid_cosine'
@@ -12,7 +13,10 @@ type Comparison = Pick<HivePair, Metric> & {
   key: string
   cells: HivePair[]
 }
-const metrics: Record<Metric, string> = { mean_cosine: '平均余弦', centroid_cosine: '质心余弦' }
+const metricLabels = (t: Translate): Record<Metric, string> => ({
+  mean_cosine: t('Mean cosine', '平均余弦'),
+  centroid_cosine: t('Centroid cosine', '质心余弦'),
+})
 const pairKey = (a: string, b: string) => JSON.stringify([a, b].sort())
 const indexLabel = (index: number) => String(index + 1).padStart(2, '0')
 
@@ -68,23 +72,25 @@ function Inspect({
   pinned: boolean
   onClear: () => void
 }) {
+  const t = useT()
+  const metrics = metricLabels(t)
   const alternate: Metric = metric === 'mean_cosine' ? 'centroid_cosine' : 'mean_cosine'
   return (
     <section className="panel pair-inspect">
       <div className="pair-title">
         <h2>
           <Crosshair size={17} aria-hidden />
-          模型对读数
+          {t('Pair details', '模型对读数')}
         </h2>
         {pinned ? (
           <button className="pair-unpin" onClick={onClear}>
             <PinOff size={14} aria-hidden />
-            取消固定
+            {t('Unpin', '取消固定')}
           </button>
         ) : (
           <span className="pair-muted">
             <Pin size={13} aria-hidden />
-            点击固定
+            {t('Click to pin', '点击固定')}
           </span>
         )}
       </div>
@@ -107,8 +113,8 @@ function Inspect({
           <table>
             <thead>
               <tr>
-                <th>题目 · 语种</th>
-                <th>有效数 A / B</th>
+                <th>{t('Prompt · Language', '题目 · 语种')}</th>
+                <th>{t('Valid A / B', '有效数 A / B')}</th>
                 <th>{metrics[metric]}</th>
               </tr>
             </thead>
@@ -141,6 +147,9 @@ function Matrix({
   metric: Metric
   setMetric: (m: Metric) => void
 }) {
+  const t = useT()
+  const metrics = metricLabels(t)
+  const { label } = useLabels()
   const [pinned, setPinned] = useState('')
   const [hover, setHover] = useState('')
   const { models, pairs, ranked } = useMemo(
@@ -171,8 +180,8 @@ function Matrix({
     >
       <section className="panel pair-matrix">
         <div className="pair-title">
-          <h2>余弦相似度矩阵</h2>
-          <div className="pair-tabs" role="group" aria-label="相似度指标">
+          <h2>{t('Cosine similarity matrix', '余弦相似度矩阵')}</h2>
+          <div className="pair-tabs" role="group" aria-label={t('Similarity metric', '相似度指标')}>
             {(Object.keys(metrics) as Metric[]).map((m) => (
               <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)}>
                 {metrics[m]}
@@ -181,17 +190,20 @@ function Matrix({
           </div>
         </div>
         {!models.length ? (
-          <p className="pair-empty">当前范围没有采样记录。</p>
+          <p className="pair-empty">{t('No samples match these filters.', '当前范围没有采样记录。')}</p>
         ) : (
           <div className="pair-matrix-area">
             <div className="pair-matrix-scroll">
               <table
                 className="pair-grid"
-                aria-label={models.length + ' 个模型的' + metrics[metric] + '矩阵'}
+                aria-label={t(
+                  `${metrics[metric]} matrix for ${models.length} ${models.length === 1 ? 'model' : 'models'}`,
+                  `${models.length} 个模型的${metrics[metric]}矩阵`,
+                )}
               >
                 <thead>
                   <tr>
-                    <th scope="col">模型</th>
+                    <th scope="col">{t('Model', '模型')}</th>
                     {models.map((m, i) => (
                       <th
                         key={m}
@@ -222,22 +234,20 @@ function Matrix({
                             <td
                               key={n}
                               className="pair-missing"
-                              title={m === n ? '同一模型不作比较' : '无共同有效样本组'}
+                              title={
+                                m === n
+                                  ? t('Self-comparison omitted', '同一模型不作比较')
+                                  : t('No shared groups with valid responses', '无共同有效样本组')
+                              }
                             >
-                              {m === n ? <span aria-label="同模型不比较">·</span> : '—'}
+                              {m === n ? (
+                                <span aria-label={t('Self-comparison omitted', '同模型不比较')}>·</span>
+                              ) : '—'}
                             </td>
                           )
-                        const detail =
-                          m +
-                          ' × ' +
-                          n +
-                          ' · ' +
-                          metrics[metric] +
-                          ' ' +
-                          row[metric].toFixed(5) +
-                          ' · ' +
-                          row.cells.length +
-                          ' 组'
+                        const count = row.cells.length
+                        const unit = t(count === 1 ? 'group' : 'groups', '组')
+                        const detail = `${m} × ${n} · ${metrics[metric]} ${row[metric].toFixed(5)} · ${count} ${unit}`
                         return (
                           <td key={n}>
                             <button
@@ -260,9 +270,16 @@ function Matrix({
             </div>
             <div className="pair-matrix-footer">
               <span>
-                {models.length} 个模型 · {pairs.size} 对可比较
+                {models.length} {t(models.length === 1 ? 'model' : 'models', '个模型')} ·{' '}
+                {pairs.size} {t(pairs.size === 1 ? 'comparable pair' : 'comparable pairs', '对可比较')}
               </span>
-              <div className="pair-legend" title="负值为灰色，正值为蓝色。颜色深度按绝对值的平方根映射">
+              <div
+                className="pair-legend"
+                title={t(
+                  'Gray indicates negative values and blue indicates positive values. Intensity scales with the square root of the absolute value.',
+                  '负值为灰色，正值为蓝色。颜色深度按绝对值的平方根映射',
+                )}
+              >
                 <span>−1</span>
                 {Array.from({ length: 11 }, (_, i) => (
                   <i key={i} style={tint(i / 5 - 1)} />
@@ -277,9 +294,18 @@ function Matrix({
           <div>
             <b>{metrics[metric]}</b>
             {metric === 'mean_cosine'
-              ? '衡量两组回答逐条交叉配对后的平均相似度。'
-              : '衡量两组单位向量各自均值的方向相似度。'}
-            仅对双方都有有效样本的题目与语种组合等权平均。对角线不作自比，横线表示缺测。
+              ? t(
+                  ' averages the cosine similarities of all response pairs, one response from each model.',
+                  '衡量两组回答逐条交叉配对后的平均相似度。',
+                )
+              : t(
+                  ' compares the directions of the two models’ mean vectors after normalizing each response embedding to unit length.',
+                  '衡量两组单位向量各自均值的方向相似度。',
+                )}
+            {t(
+              ' Each prompt and language combination with valid responses from both models has equal weight. The diagonal omits self-comparisons. A dash marks missing data.',
+              '仅对双方都有有效样本的题目与语种组合等权平均。对角线不作自比，横线表示缺测。',
+            )}
           </div>
         </div>
       </section>
@@ -289,7 +315,7 @@ function Matrix({
         )}
         <section className="panel pair-top">
           <div className="pair-title">
-            <h2>最相似的模型对</h2>
+            <h2>{t('Most similar pairs', '最相似的模型对')}</h2>
             <span className="pair-muted">{metrics[metric]}</span>
           </div>
           {ranked.length > 0 ? (
@@ -305,7 +331,12 @@ function Matrix({
               </button>
             ))
           ) : (
-            <p className="pair-empty">至少需要两个模型在同题、同语种下均有有效回答。</p>
+            <p className="pair-empty">
+              {t(
+                'At least two models need valid responses to the same prompt in the same language.',
+                '至少需要两个模型在同题、同语种下均有有效回答。',
+              )}
+            </p>
           )}
         </section>
       </div>
@@ -314,6 +345,8 @@ function Matrix({
 }
 
 export default function Hivemind({ data }: { data: Research }) {
+  const t = useT()
+  const { armLabels } = useLabels()
   const arms = [...new Set(data.metrics.groups.map((g) => g.intervention))]
   const [arm, setArm] = useState(arms.includes('default') ? 'default' : arms[0])
   const [prompt, setPrompt] = useState('all')
@@ -328,24 +361,26 @@ export default function Hivemind({ data }: { data: Research }) {
       <div className="page-head">
         <div>
           <div className="eyebrow">03 / ARTIFICIAL HIVEMIND</div>
-          <h1 className="page-title">跨模型相似度</h1>
-          <p className="subtitle">在相同条件下，哪些模型给出了相似的答案？</p>
+          <h1 className="page-title">{t('Model similarity', '跨模型相似度')}</h1>
+          <p className="subtitle">
+            {t('Which models give similar answers under the same conditions?', '在相同条件下，哪些模型给出了相似的答案？')}
+          </p>
         </div>
         <div className="pair-filters">
           <label>
-            题目范围
+            {t('Prompt', '题目范围')}
             <span>
               <select
-                aria-label="题目范围"
+                aria-label={t('Prompt', '题目范围')}
                 value={selectedPrompt}
                 onChange={(e) => setPrompt(e.target.value)}
               >
-                <option value="all">全局均值</option>
+                <option value="all">{t('All prompts', '全局均值')}</option>
                 {data.atlas.prompts
                   .filter((p) => prompts.has(p.id))
                   .map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.id} · {p.title_zh}
+                      {p.id} · {t(p.title_en, p.title_zh)}
                     </option>
                   ))}
               </select>
@@ -353,27 +388,31 @@ export default function Hivemind({ data }: { data: Research }) {
             </span>
           </label>
           <label>
-            语种
+            {t('Sample language', '语种')}
             <span>
               <select
-                aria-label="语种"
+                aria-label={t('Sample language', '语种')}
                 value={lang}
                 onChange={(e) => setLang(e.target.value as Scope['lang'])}
               >
-                <option value="all">中英合并</option>
-                <option value="zh">中文 ZH</option>
-                <option value="en">英文 EN</option>
+                <option value="all">{t('Both languages', '中英合并')}</option>
+                <option value="zh">{t('Chinese (ZH)', '中文 ZH')}</option>
+                <option value="en">{t('English (EN)', '英文 EN')}</option>
               </select>
               <ChevronDown size={15} />
             </span>
           </label>
           <label>
-            干预组
+            {t('Sampling method', '干预组')}
             <span>
-              <select aria-label="干预组" value={arm} onChange={(e) => setArm(e.target.value)}>
+              <select
+                aria-label={t('Sampling method', '干预组')}
+                value={arm}
+                onChange={(e) => setArm(e.target.value)}
+              >
                 {arms.map((a) => (
                   <option key={a} value={a}>
-                    {a === 'default' ? '默认采样' : a}
+                    {armLabels[a] ?? a}
                   </option>
                 ))}
               </select>

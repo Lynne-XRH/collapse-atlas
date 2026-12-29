@@ -12,43 +12,6 @@ export type Ranked = {
 }
 export const avg = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 export const fixed = (n: number, digits = 3) => n.toFixed(digits)
-export const armLabels: Record<string, string> = {
-  default: '默认采样',
-  high_temp: '高温采样',
-  random_anchor: '随机锚点',
-  verbalized_sampling: '概率表达',
-}
-export function label(id: string) {
-  const names: Record<string, string> = {
-    S0_PARROT: '完全复读',
-    S1_THREE_CLUSTERS: '三类改写',
-    S2_HIGH_DIVERSITY: '高度异质',
-    S3_NOISY_REFUSAL: '混入违规',
-    qwen4_max: 'Qwen 4 Max',
-    seed_21_turbo: 'Seed 2.1 Turbo',
-    kimi_k32_flash: 'Kimi K3.2 Flash',
-    mimo_v26_pro: 'MiMo V2.6 Pro',
-    mistral_5_flash: 'Mistral 5 Flash',
-    grok_47: 'Grok 4.7',
-    ernie_55_flash: 'ERNIE 5.5 Flash',
-    minimax_m4: 'MiniMax M4',
-    deepseek_flash: 'DeepSeek Flash',
-    deepseek_v4_pro: 'DeepSeek V4 Pro',
-    gpt_62_sol: 'GPT-6.2 Sol',
-    glm_54: 'GLM 5.4',
-    gemini_4_helium: 'Gemini 4 Helium',
-    hy41_flash: 'Hunyuan 4.1 Flash',
-    claude_opus_56: 'Claude Opus 5.6',
-    gpt_63_astra: 'GPT-6.3 Astra',
-  }
-  return Object.hasOwn(names, id) ? names[id] : id
-}
-export function short(id: string) {
-  const pretty = label(id)
-  if (pretty === id) return id
-  if (/^S\d_/.test(id)) return id.slice(0, 2)
-  return pretty
-}
 function quantile(values: number[], f: number) {
   const pos = (values.length - 1) * f,
     i = Math.floor(pos)

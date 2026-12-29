@@ -135,7 +135,7 @@ svg.lucide {
 }
 .top-inner {
   height: 70px;
-  gap: clamp(16px, 2.1vw, 36px);
+  gap: 20px;
 }
 .brand {
   flex: none;
@@ -151,33 +151,22 @@ svg.lucide {
 .nav {
   flex: 1;
   align-self: stretch;
-  gap: clamp(13px, 1.4vw, 22px);
+  gap: 10px;
+  min-width: 0;
   justify-content: space-between;
   white-space: nowrap;
 }
 .nav a {
   color: var(--muted);
-  gap: 7px;
   position: relative;
-  font-size: 14px;
   font-weight: 520;
   align-self: stretch;
-}
-.nav a {
   font-size: 13px;
   gap: 5px;
 }
-@media (max-width: 1290px) {
+@media (max-width: 1340px) {
   .nav a svg {
     display: none;
-  }
-}
-@media (min-width: 971px) and (max-width: 1100px) {
-  .top-inner .nav {
-    gap: 9px;
-  }
-  .top-inner .nav a {
-    font-size: 12px;
   }
 }
 .nav a[aria-current],
@@ -207,8 +196,33 @@ svg.lucide {
   border-radius: 7px;
   background: var(--paper);
 }
-.theme {
+.header-actions,
+.ui-language {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.header-actions {
   margin-left: auto;
+  gap: 9px;
+}
+.ui-language {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 2px;
+}
+.ui-language button {
+  min-width: 39px;
+  height: 29px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ui-language button:hover,
+.ui-language button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--tint);
 }
 .provenance {
   color: var(--red);
@@ -324,18 +338,8 @@ svg.lucide {
   .wrap {
     width: calc(100% - 50px);
   }
-  .nav {
-    gap: 20px;
-  }
-  .top-inner {
-    gap: 24px;
-  }
-  .nav a {
-    font-size: 13px;
-    gap: 5px;
-  }
 }
-@media (max-width: 970px) {
+@media (max-width: 1110px) {
   .top-inner:has(.nav) {
     height: auto;
     flex-wrap: wrap;
@@ -351,7 +355,7 @@ svg.lucide {
     height: 50px;
     margin-top: 5px;
     overflow-x: auto;
-    gap: 28px;
+    gap: 12px;
     scrollbar-width: none;
   }
   .nav::-webkit-scrollbar {
@@ -415,10 +419,10 @@ svg.lucide {
   }
 }
 
-@media (max-width: 660px) {
+@media (max-width: 700px) {
   .nav {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     height: auto;
     gap: 2px;
     margin: 9px 0;
@@ -427,8 +431,13 @@ svg.lucide {
   .nav a {
     font-size: 12px;
     justify-content: center;
+    text-align: center;
+    white-space: normal;
     min-height: 35px;
     border-radius: 5px;
+  }
+  :lang(en) .nav {
+    grid-template-columns: 1fr 0.8fr 1fr 1fr 1.2fr;
   }
   .nav a[aria-current] {
     background: var(--tint);
@@ -444,7 +453,7 @@ svg.lucide {
     outline-offset: -2px;
   }
 }
-@media (max-width: 850px) and (min-width: 661px) {
+@media (max-width: 850px) and (min-width: 701px) {
   .nav {
     gap: 8px;
   }
@@ -453,7 +462,17 @@ svg.lucide {
   }
 }
 @media (max-width: 375px) {
+  .brand {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .header-actions {
+    gap: 6px;
+  }
+  .ui-language button {
+    min-width: 34px;
+  }
   .nav a {
-    font-size: 2.95vw;
+    font-size: 3vw;
   }
 }

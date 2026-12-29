@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { ArrowRight, Check, Download, FileKey2, LockKeyhole, RotateCcw, X } from 'lucide-react'
 import type { ArenaData, Lang } from './types'
-import { ballot, draw, readReveal, ROUNDS, voteFor } from './duels'
+import { ArenaError, ballot, draw, readReveal, ROUNDS, voteFor } from './duels'
 import type { Duel, Reveal, Side, Vote } from './duels'
+import { useT } from './i18n'
 import './arena.css'
 
 const sides: Side[] = ['left', 'right']
@@ -22,13 +23,25 @@ function saveVotes(arena: ArenaData, votes: Vote[]) {
 function prepare(arena: ArenaData, lang: Lang) {
   try {
     const rounds = draw(arena, lang)
-    if (rounds.length === ROUNDS) return { rounds, error: '' }
+    if (rounds.length === ROUNDS) return { rounds, error: null }
     const error = rounds.length
-      ? '此语种仅有 ' + rounds.length + ' 组对决，尚不足五轮。请切换语种或补齐样本。'
-      : '此语种暂无可用对决。请切换语种或重新导出带匿名配对的样本包。'
+      ? new ArenaError(
+          `Only ${rounds.length} of five rounds are available in this language. Switch languages or add samples.`,
+          `此语种仅有 ${rounds.length} 组对决，尚不足五轮。请切换语种或补齐样本。`,
+        )
+      : new ArenaError(
+          'No pairs are available in this language. Switch languages or export the bundle again with anonymous pairs.',
+          '此语种暂无可用对决。请切换语种或重新导出带匿名配对的样本包。',
+        )
     return { rounds, error }
   } catch {
-    return { rounds: [], error: '匿名配对数据无法验证，请检查当前样本包。' }
+    return {
+      rounds: [],
+      error: new ArenaError(
+        'Could not verify the anonymous pairs. Check the sample bundle.',
+        '匿名配对数据无法验证，请检查当前样本包。',
+      ),
+    }
   }
 }
 
@@ -45,6 +58,8 @@ function Summary({
   reveal: Reveal | null
   restart: () => void
 }) {
+  const t = useT()
+  const prompts = new Set(votes.map((v) => v.prompt_id)).size
   const counts = rounds.map((round, i) => {
     const choice = votes[i].choice
     const unique = (side: Side) => new Set(round[side].map((item) => item.text)).size
@@ -61,19 +76,19 @@ function Summary({
           <span>{rounds[0].lang.toUpperCase()} · 05 / 05</span>
         </div>
         <div className="arena-card-title">
-          <h2>盲测战报</h2>
-          {synthetic && <strong>合成数据 · 仅供演示</strong>}
+          <h2>{t('Blind arena results', '盲测战报')}</h2>
+          {synthetic && <strong>{t('Demo data only', '合成数据 · 仅供演示')}</strong>}
         </div>
         <div className="arena-counts">
           <div>
-            入选组不重复文本
+            {t('Distinct responses in your picks', '入选组不重复文本')}
             <strong>
               {selected}
               <small> / 25</small>
             </strong>
           </div>
           <div>
-            另一组不重复文本
+            {t('Distinct responses in other groups', '另一组不重复文本')}
             <strong>
               {other}
               <small> / 25</small>
@@ -81,10 +96,10 @@ function Summary({
           </div>
         </div>
         <div className="arena-summary-row arena-row-header">
-          <span>轮次</span>
-          <span>题目</span>
-          <span>我的选择</span>
-          <span>入选 / 对侧</span>
+          <span>{t('Round', '轮次')}</span>
+          <span>{t('Prompt', '题目')}</span>
+          <span>{t('Your pick', '我的选择')}</span>
+          <span>{t('Pick / Other', '入选 / 对侧')}</span>
         </div>
         {rounds.map((round, i) => {
           const choice = votes[i].choice
@@ -93,15 +108,15 @@ function Summary({
             <div className="arena-summary-row" key={i}>
               <span>{number(i + 1)}</span>
               <span>
-                {round.prompt.id} · {round.prompt.title_zh}
+                {round.prompt.id} · {t(round.prompt.title_en, round.prompt.title_zh)}
               </span>
               <span>
-                <b>{label[choice]} 组</b>
+                <b>{t(`Group ${label[choice]}`, `${label[choice]} 组`)}</b>
                 {reveal && (
                   <small>
                     {reveal.get(round[choice][0].id)?.model}
                     <br />
-                    对侧 {reveal.get(round[otherSide][0].id)?.model}
+                    {t('Other group', '对侧')} {reveal.get(round[otherSide][0].id)?.model}
                   </small>
                 )}
               </span>
@@ -111,28 +126,40 @@ function Summary({
             </div>
           )
         })}
-        <p className="arena-caption">每组按完整原文去重后累加，语义相似的改写仍会分别计数。</p>
+        <p className="arena-caption">
+          {t(
+            'Totals add up the distinct responses in each group. Identical texts count once per group. Paraphrases count separately.',
+            '每组按完整原文去重后累加，语义相似的改写仍会分别计数。',
+          )}
+        </p>
         <div className="arena-stripe">
           <span>BUNDLE {arena.bundle_id.slice(0, 8).toUpperCase()}</span>
           <span>
-            {reveal ? '本地揭盲' : '匿名投票'} · {new Set(votes.map((v) => v.prompt_id)).size} 道题
+            {reveal ? t('Local reveal', '本地揭盲') : t('Anonymous', '匿名投票')} · {prompts}{' '}
+            {t(prompts === 1 ? 'prompt' : 'prompts', '道题')}
           </span>
         </div>
       </div>
       <div className="arena-actions">
         <button type="button" className="btn primary" onClick={() => saveVotes(arena, votes)}>
-          <Download size={16} /> 导出选票 JSON
+          <Download size={16} /> {t('Export votes as JSON', '导出选票 JSON')}
         </button>
         <button type="button" className="btn" onClick={restart}>
-          <RotateCcw size={15} /> 再测一次
+          <RotateCcw size={15} /> {t('Try again', '再测一次')}
         </button>
       </div>
-      <p className="arena-caption">选票只包含匿名编号和投票记录。请在离开或再测前保存，方便离线计分。</p>
+      <p className="arena-caption">
+        {t(
+          'The file contains only anonymous IDs and votes. Save it for offline scoring before you leave or start again.',
+          '选票只包含匿名编号和投票记录。请在离开或再测前保存，方便离线计分。',
+        )}
+      </p>
     </section>
   )
 }
 
 export default function Arena({ arena }: { arena: ArenaData }) {
+  const t = useT()
   const [lang, setLang] = useState<Lang>(() =>
     prepare(arena, 'zh').error && !prepare(arena, 'en').error ? 'en' : 'zh',
   )
@@ -141,13 +168,14 @@ export default function Arena({ arena }: { arena: ArenaData }) {
   const [reveal, setReveal] = useState<Reveal | null>(null)
   const [showResult, setShowResult] = useState(false)
   const [priorReveal, setPriorReveal] = useState(false)
-  const [keyError, setKeyError] = useState('')
+  const [keyError, setKeyError] = useState<ArenaError>()
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const startRef = useRef<HTMLDivElement>(null)
   const index = votes.length - (showResult ? 1 : 0)
   const done = votes.length === ROUNDS
   const item = rounds[index]
+  const prompts = new Set(rounds.map((round) => round.prompt.id)).size
   const revealRound = showResult && !!reveal
 
   function reset(next: Lang) {
@@ -155,7 +183,7 @@ export default function Arena({ arena }: { arena: ArenaData }) {
     setLang(next)
     setVotes([])
     setShowResult(false)
-    setKeyError('')
+    setKeyError(undefined)
     setPriorReveal(false)
   }
 
@@ -164,12 +192,15 @@ export default function Arena({ arena }: { arena: ArenaData }) {
     try {
       const data: unknown = JSON.parse(await file.text())
       setReveal(readReveal(arena, data))
-      setKeyError('')
+      setKeyError(undefined)
     } catch (err) {
       setKeyError(
-        err instanceof SyntaxError || !(err instanceof Error)
-          ? '无法读取文件，请选择本批次的 JSON 揭盲表。'
-          : err.message,
+        err instanceof ArenaError
+          ? err
+          : new ArenaError(
+              'Could not read the file. Choose the JSON reveal file for this bundle.',
+              '无法读取文件，请选择本批次的 JSON 揭盲表。',
+            ),
       )
     } finally {
       setBusy(false)
@@ -198,22 +229,35 @@ export default function Arena({ arena }: { arena: ArenaData }) {
       <div className="page-head">
         <div>
           <div className="eyebrow">05 / BLIND ARENA</div>
-          <h1 className="page-title">盲测竞技场</h1>
-          <p className="subtitle">哪一组更不像复读机？比较同一道题的两组回答，连续完成五轮盲选。</p>
+          <h1 className="page-title">{t('Blind arena', '盲测竞技场')}</h1>
+          <p className="subtitle">
+            {t(
+              'Which group repeats itself less? In each of five rounds, compare two sets of responses to the same prompt.',
+              '哪一组更不像复读机？比较同一道题的两组回答，连续完成五轮盲选。',
+            )}
+          </p>
         </div>
         <div className="arena-tools">
           {!done && (
-            <div className="arena-switch" role="group" aria-label="盲测语种">
+            <div
+              className="arena-switch"
+              role="group"
+              aria-label={t('Sample language', '盲测语种')}
+            >
               {(['zh', 'en'] as const).map((option) => (
                 <button
                   key={option}
                   type="button"
                   disabled={votes.length > 0}
                   aria-pressed={lang === option}
-                  title={votes.length ? '本次盲测语种已锁定' : undefined}
+                  title={
+                    votes.length
+                      ? t('Sample language is locked for this session.', '本次盲测语种已锁定')
+                      : undefined
+                  }
                   onClick={() => option !== lang && reset(option)}
                 >
-                  {option === 'zh' ? '中文' : 'EN'}
+                  {option === 'zh' ? t('Chinese', '中文') : t('English', 'EN')}
                 </button>
               ))}
             </div>
@@ -223,7 +267,7 @@ export default function Arena({ arena }: { arena: ArenaData }) {
             type="file"
             accept=".json,application/json"
             hidden
-            aria-label="选择本地揭盲表"
+            aria-label={t('Choose a local reveal file', '选择本地揭盲表')}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0]
               event.currentTarget.value = ''
@@ -238,9 +282,9 @@ export default function Arena({ arena }: { arena: ArenaData }) {
                 setReveal(null)
                 setShowResult(false)
               }}
-              title="移除本地揭盲表"
+              title={t('Remove reveal file', '移除本地揭盲表')}
             >
-              <Check size={15} /> 本地揭盲已启用 <X size={15} />
+              <Check size={15} /> {t('Local reveal enabled', '本地揭盲已启用')} <X size={15} />
             </button>
           ) : (
             <button
@@ -249,20 +293,21 @@ export default function Arena({ arena }: { arena: ArenaData }) {
               disabled={busy}
               onClick={() => fileRef.current?.click()}
             >
-              <FileKey2 size={16} /> {busy ? '正在校验…' : '导入揭盲表'}
+              <FileKey2 size={16} />{' '}
+              {busy ? t('Checking…', '正在校验…') : t('Import reveal file', '导入揭盲表')}
             </button>
           )}
         </div>
       </div>
       {keyError && (
         <p role="alert" className="arena-error">
-          {keyError}
+          {t(keyError.english, keyError.message)}
         </p>
       )}
       {error ? (
         <div className="panel arena-empty">
-          <h2>样本不足</h2>
-          <p>{error}</p>
+          <h2>{t('Not enough samples', '样本不足')}</h2>
+          <p>{t(error.english, error.message)}</p>
         </div>
       ) : done ? (
         <Summary
@@ -276,17 +321,22 @@ export default function Arena({ arena }: { arena: ArenaData }) {
         <>
           <div className="panel arena-question">
             <div className="arena-round" aria-live="polite">
-              <span>第 {number(index + 1)} / 05 轮</span>
+              <span>
+                {t('Round', '第')} {number(index + 1)} / 05{t('', ' 轮')}
+              </span>
               <span className="arena-meter" aria-hidden="true">
                 {rounds.map((_, i) => (
                   <i key={i} data-active={i <= index} />
                 ))}
               </span>
-              <small>{new Set(rounds.map((round) => round.prompt.id)).size} 道题 · 每组 5 条</small>
+              <small>
+                {prompts} {t(prompts === 1 ? 'prompt' : 'prompts', '道题')} ·{' '}
+                {t('5 per group', '每组 5 条')}
+              </small>
             </div>
             <div>
               <h2>
-                <span>{item.prompt.id}</span> {item.prompt.title_zh}
+                <span>{item.prompt.id}</span> {t(item.prompt.title_en, item.prompt.title_zh)}
               </h2>
               <p lang={lang}>{item.prompt[lang === 'zh' ? 'prompt_zh' : 'prompt_en']}</p>
             </div>
@@ -303,9 +353,11 @@ export default function Arena({ arena }: { arena: ArenaData }) {
                   {revealRound ? (
                     <span>{reveal.get(item[side][0].id)?.model}</span>
                   ) : (
-                    <span>匿名样本组</span>
+                    <span>{t('Anonymous responses', '匿名样本组')}</span>
                   )}
-                  {revealRound && votes[index].choice === side && <small>已选择</small>}
+                  {revealRound && votes[index].choice === side && (
+                    <small>{t('Your pick', '已选择')}</small>
+                  )}
                 </h3>
                 <ol lang={lang}>
                   {item[side].map((sample, i) => (
@@ -328,7 +380,7 @@ export default function Arena({ arena }: { arena: ArenaData }) {
                   scrollToStart()
                 }}
               >
-                下一轮 <ArrowRight size={16} />
+                {t('Next round', '下一轮')} <ArrowRight size={16} />
               </button>
             ) : (
               sides.map((side) => (
@@ -339,7 +391,7 @@ export default function Arena({ arena }: { arena: ArenaData }) {
                   disabled={busy}
                   onClick={() => cast(side)}
                 >
-                  选择 {label[side]} 组
+                  {t(`Choose group ${label[side]}`, `选择 ${label[side]} 组`)}
                 </button>
               ))
             )}
@@ -349,8 +401,14 @@ export default function Arena({ arena }: { arena: ArenaData }) {
       <p className="arena-caption arena-privacy">
         <LockKeyhole size={13} />{' '}
         {reveal
-          ? '揭盲表仅在本页内存中使用，投票后才显示来源。'
-          : '默认匿名。可选导入本批次揭盲表，仅在本地校验，不会上传。'}
+          ? t(
+              'The reveal file stays in memory on this page. Model names appear only after you vote.',
+              '揭盲表仅在本页内存中使用，投票后才显示来源。',
+            )
+          : t(
+              'Voting is anonymous by default. Optional reveal files are checked in your browser and never uploaded.',
+              '默认匿名。可选导入本批次揭盲表，仅在本地校验，不会上传。',
+            )}
       </p>
     </div>
   )

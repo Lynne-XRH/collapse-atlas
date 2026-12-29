@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useState } from 'react'
+import { Component, lazy, Suspense, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 import type { ArenaData, PublicMeta, Research } from './types'
+import { initialUI, rememberUI, UIContext, useT, type UI } from './i18n'
 import './style.css'
 import Arena from './Arena'
 
@@ -33,28 +34,37 @@ const Intervention = solo ? () => null : lazy(() => import('./Intervention'))
 const tabs = [
   ...(!solo
     ? ([
-        ['overview', '总览', ChartNoAxesColumn],
-        ['map', '吸引子星图', Orbit],
-        ['hivemind', '撞脸矩阵', Grid2X2],
-        ['scissors', '中英剪刀差', GitCompareArrows],
-        ['intervention', '干预对照', SlidersHorizontal],
-        ['game', '博弈策略', Swords],
-        ['code', '代码路径', CodeXml],
-        ['svg', 'SVG 图墙', Shapes],
+        ['overview', 'Overview', '总览', ChartNoAxesColumn],
+        ['map', 'Map', '吸引子星图', Orbit],
+        ['hivemind', 'Similarity', '撞脸矩阵', Grid2X2],
+        ['scissors', 'ZH vs EN', '中英剪刀差', GitCompareArrows],
+        ['intervention', 'Interventions', '干预对照', SlidersHorizontal],
+        ['game', 'Games', '博弈策略', Swords],
+        ['code', 'Code', '代码路径', CodeXml],
+        ['svg', 'SVG gallery', 'SVG 图墙', Shapes],
       ] as const)
     : []),
-  ['arena', '盲测竞技场', Columns2],
-  ...(!solo ? ([['methods', '方法与局限', BookOpen]] as const) : []),
+  ['arena', 'Blind arena', '盲测竞技场', Columns2],
+  ...(!solo ? ([['methods', 'Methods', '方法与局限', BookOpen]] as const) : []),
 ] as const
 function locationTab() {
   const section = location.hash.slice(1).split('?')[0]
-  return solo ? 'arena' : (tabs.find(([id]) => section === id)?.[0] ?? 'overview')
+  if (solo) return 'arena'
+  if (section === 'crosscheck') return 'methods'
+  return tabs.find(([id]) => section === id)?.[0] ?? 'overview'
 }
 type Tab = ReturnType<typeof locationTab>
 function Logo() {
+  const t = useT()
   return (
     <a className="brand" href={solo ? '#arena' : '#overview'}>
-      <svg viewBox="-20 -20 40 40" width="36" height="36" role="img" aria-label="Collapse Atlas 标志">
+      <svg
+        viewBox="-20 -20 40 40"
+        width="36"
+        height="36"
+        role="img"
+        aria-label={t('Collapse Atlas logo', 'Collapse Atlas 标志')}
+      >
         <g transform="rotate(35)" fill="none" stroke="currentColor" strokeWidth="1.75">
           {[17, 14, 10, 5].map((r) => (
             <ellipse key={r} rx={r} ry="17" />
@@ -65,7 +75,9 @@ function Logo() {
     </a>
   )
 }
-function Header({ tab }: { tab: Tab }) {
+function Header({ tab, onUI }: { tab: Tab; onUI: (ui: UI) => void }) {
+  const t = useT()
+  const currentUI = useContext(UIContext)
   const [dark, toggle] = useState(() => {
     try {
       return localStorage.getItem('atlas-theme') === 'dark'
@@ -81,43 +93,74 @@ function Header({ tab }: { tab: Tab }) {
       /* storage disabled */
     }
   }, [dark])
-  const theme = dark ? '切换至浅色主题' : '切换至深色主题'
+  const theme = dark
+    ? t('Switch to light mode', '切换至浅色主题')
+    : t('Switch to dark mode', '切换至深色主题')
   return (
     <header className="topbar">
       <div className="wrap top-inner">
         <Logo />
         {!solo && (
-          <nav className="nav" aria-label="主导航">
-            {tabs.map(([id, title, Icon]) => (
+          <nav className="nav" aria-label={t('Main navigation', '主导航')}>
+            {tabs.map(([id, en, zh, Icon]) => (
               <a key={id} href={'#' + id} aria-current={tab === id ? 'page' : undefined}>
                 <Icon size={17} />
-                {title}
+                {t(en, zh)}
               </a>
             ))}
           </nav>
         )}
-        <button
-          className="icon-btn theme"
-          aria-label={theme}
-          title={theme}
-          onClick={() => toggle(!dark)}
-        >
-          {dark ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
+        <div className="header-actions">
+          <div
+            className="ui-language"
+            role="group"
+            aria-label={t('Interface language', '界面语言')}
+          >
+            {(['en', 'zh'] as const).map((ui) => (
+              <button
+                key={ui}
+                type="button"
+                lang={ui === 'zh' ? 'zh-CN' : 'en'}
+                aria-pressed={ui === currentUI}
+                title={ui === 'en' ? 'English' : '简体中文'}
+                onClick={() => onUI(ui)}
+              >
+                {ui === 'en' ? 'EN' : '中文'}
+              </button>
+            ))}
+          </div>
+          <button
+            className="icon-btn theme"
+            aria-label={theme}
+            title={theme}
+            onClick={() => toggle(!dark)}
+          >
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+        </div>
       </div>
     </header>
   )
 }
 function Warning({ meta }: { meta: PublicMeta }) {
+  const t = useT()
   if (!meta.synthetic && !meta.dry_run) return null
   return (
     <div className="provenance">
       <div className="wrap">
         <FlaskConical size={15} aria-hidden="true" />
-        <b>{meta.synthetic ? '合成数据演示' : '离线测试'}</b>
-        <span>仅用于验证测量流程，不代表真实模型表现。</span>
+        <b>
+          {meta.synthetic ? t('Synthetic data', '合成数据演示') : t('Offline test', '离线测试')}
+        </b>
+        <span>
+          {t(
+            'These data test the pipeline and do not measure real model performance.',
+            '仅用于验证测量流程，不代表真实模型表现。',
+          )}
+        </span>
         <code>
-          {meta.dry_run ? 'DRY RUN' : 'SYNTHETIC'} &nbsp;/&nbsp; {meta.embedding_backend.toUpperCase()}
+          {meta.dry_run ? 'DRY RUN' : 'SYNTHETIC'} &nbsp;/&nbsp;{' '}
+          {meta.embedding_backend.toUpperCase()}
         </code>
       </div>
     </div>
@@ -125,7 +168,7 @@ function Warning({ meta }: { meta: PublicMeta }) {
 }
 const read = async (name: string) => {
   const response = await fetch(import.meta.env.BASE_URL + 'data/' + name + '.json')
-  if (!response.ok) throw Error('数据文件不可用（' + response.status + '）')
+  if (!response.ok) throw Error('HTTP ' + response.status)
   return response.json()
 }
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -138,22 +181,29 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 function Failure() {
+  const t = useT()
   return (
     <div role="alert" className="panel load">
-      <h2>无法读取当前数据包</h2>
-      <p>请检查数据文件是否完整，或重新加载页面。</p>
+      <h2>{t('Could not load the dataset', '无法读取当前数据包')}</h2>
+      <p>
+        {t(
+          'Check that all data files are available, or reload the page.',
+          '请检查数据文件是否完整，或重新加载页面。',
+        )}
+      </p>
       <button className="btn" onClick={() => location.reload()}>
-        重新加载
+        {t('Reload', '重新加载')}
       </button>
     </div>
   )
 }
-const waiting = (
-  <div className="load" role="status">
-    正在读取实验数据…
-  </div>
-)
-function App() {
+function App({ onUI }: { onUI: (ui: UI) => void }) {
+  const t = useT()
+  const waiting = (
+    <div className="load" role="status">
+      {t('Loading benchmark data…', '正在读取实验数据…')}
+    </div>
+  )
   const [tab, setTab] = useState<Tab>(locationTab)
   const [arena, setArena] = useState<ArenaData>()
   const [study, setStudy] = useState<Research>()
@@ -162,13 +212,20 @@ function App() {
   useEffect(() => {
     const change = () => {
       setTab(locationTab())
-      window.scrollTo(0, 0)
+      const cross =
+        location.hash.split('?')[0] === '#crosscheck' && document.getElementById('crosscheck')
+      if (cross) cross.scrollIntoView()
+      else window.scrollTo(0, 0)
     }
     addEventListener('hashchange', change)
     return () => removeEventListener('hashchange', change)
   }, [])
   useEffect(() => {
-    document.title = tabs.find((x) => x[0] === tab)?.[1] + ' · Collapse Atlas'
+    const current = tabs.find(([id]) => id === tab)!
+    document.title = t(current[1], current[2]) + ' · Collapse Atlas'
+  }, [tab, t])
+  useEffect(() => {
+    if (location.hash.split('?')[0] === '#crosscheck') return
     document
       .querySelector('.nav [aria-current]')
       ?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
@@ -226,7 +283,7 @@ function App() {
       ))
   return (
     <>
-      <Header tab={tab} />
+      <Header tab={tab} onUI={onUI} />
       {meta && <Warning meta={meta} />}
       <main className={'wrap main main-' + tab}>
         <Guard key={tab}>
@@ -238,18 +295,43 @@ function App() {
           Collapse Atlas <code> / v1.0</code>
         </span>
         {blind ? (
-          <span>本地盲测 · 选票仅保存在当前页面</span>
+          <span>
+            {t('Blind arena · Votes stay on this page only', '本地盲测 · 选票仅保存在当前页面')}
+          </span>
         ) : (
           <a href="#methods">
-            方法、局限与数据下载 <ArrowUpRight size={14} />
+            {t('Methods, limitations and downloads', '方法、局限与数据下载')}{' '}
+            <ArrowUpRight size={14} />
           </a>
         )}
       </footer>
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(
-  <Guard>
-    <App />
-  </Guard>,
-)
+
+function Root() {
+  const [ui, setUI] = useState(initialUI)
+  useEffect(() => {
+    document.documentElement.lang = ui === 'zh' ? 'zh-CN' : 'en'
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute(
+        'content',
+        ui === 'zh'
+          ? '大语言模型的解空间宽度测量、语义投影与双盲对比。'
+          : 'Compare how language models vary their answers across language, games, code and SVG, and try a blind comparison.',
+      )
+  }, [ui])
+  function choose(ui: UI) {
+    setUI(ui)
+    rememberUI(ui)
+  }
+  return (
+    <UIContext.Provider value={ui}>
+      <Guard>
+        <App onUI={choose} />
+      </Guard>
+    </UIContext.Provider>
+  )
+}
+createRoot(document.getElementById('root')!).render(<Root />)

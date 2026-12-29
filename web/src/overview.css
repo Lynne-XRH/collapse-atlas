@@ -24,6 +24,11 @@
   position: relative;
   z-index: 1;
 }
+@media (min-width: 681px) {
+  .ov-hero > div {
+    max-width: 54%;
+  }
+}
 .hero-wave {
   width: 47%;
   height: 94%;
@@ -48,7 +53,8 @@
   align-items: center;
 }
 .ov-scope {
-  gap: 17px;
+  flex-wrap: wrap;
+  gap: 10px 17px;
   margin-top: 19px;
   color: var(--muted);
   font-size: 13px;
@@ -66,6 +72,7 @@
   height: 15px;
 }
 .ov-filters {
+  flex-wrap: wrap;
   gap: 12px;
   margin: 22px 0 18px;
 }
@@ -133,6 +140,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 66px;
+  padding-block: 10px;
 }
 .chart-head h2 {
   gap: 8px;
@@ -329,6 +337,7 @@
   justify-content: space-between;
   gap: 12px;
   line-height: 1.5;
+  padding-block: 8px;
 }
 .chart-foot a {
   color: var(--blue);
@@ -453,15 +462,20 @@
   left: auto;
   right: calc(100% + 4px);
 }
+/* On dense plots, show the full model name in the active point's tooltip. */
+.scatter[data-dense='true'] .dot code {
+  display: none;
+}
 .scatter-direction {
   position: absolute;
-  right: 11%;
-  top: 18%;
+  right: 2%;
+  top: 3%;
   font-size: 11px;
   letter-spacing: 0.01em;
   color: var(--muted);
 }
 .scatter-tip {
+  z-index: 30;
   left: 5%;
   max-width: 90%;
   display: grid;
@@ -480,8 +494,8 @@
 }
 .zone-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 20px;
   border-top: 1px solid var(--line);
   padding-top: 20px;
 }
@@ -489,13 +503,11 @@
   padding: 0 clamp(13px, 1.7vw, 26px);
   min-width: 0;
 }
-.zone-grid article:first-child {
+.zone-grid article:nth-child(odd) {
   padding-left: 0;
 }
-.zone-grid article:last-child {
+.zone-grid article:nth-child(even) {
   padding-right: 0;
-}
-.zone-grid article + article {
   border-left: 1px solid var(--line);
 }
 .zone-grid header {
@@ -510,8 +522,10 @@
 }
 .zone-grid header h3 {
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 .zone-grid header code {
+  flex: none;
   display: grid;
   place-items: center;
   background: var(--tint);
@@ -537,7 +551,7 @@
 }
 .zone-bar {
   display: grid;
-  grid-template-columns: minmax(28px, 21%) 1fr 46px;
+  grid-template-columns: minmax(28px, 42%) 1fr 40px;
   align-items: center;
   gap: 7px;
   min-height: 26px;
@@ -598,6 +612,8 @@
 }
 .detail dd {
   font: 550 13px var(--mono);
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 1100px) {
   .hero-wave {
@@ -613,17 +629,6 @@
   .ov-charts > .panel,
   .zone-panel {
     padding-inline: 17px;
-  }
-  .zone-grid {
-    grid-template-columns: 1fr 1fr;
-    row-gap: 20px;
-  }
-  .zone-grid article:nth-child(3) {
-    border: 0;
-    padding-left: 0;
-  }
-  .zone-grid article:nth-child(2) {
-    padding-right: 0;
   }
 }
 @media (max-width: 910px) {
@@ -657,6 +662,19 @@
     gap: 11px;
     margin-top: 16px;
   }
+  .ov-scope:lang(en) {
+    gap: 8px;
+  }
+  .ov-scope:lang(en) span {
+    display: block;
+    line-height: 1.4;
+  }
+  .ov-scope:lang(en) svg {
+    display: none;
+  }
+  .ov-hero:lang(en) .page-title {
+    font-size: clamp(24px, 6.5vw, 30px);
+  }
   .ov-scope span + span {
     padding-left: 11px;
   }
@@ -676,8 +694,12 @@
     margin: 17px 0 13px;
     gap: 8px;
   }
+  .ov-lang {
+    flex-basis: 100%;
+  }
   .ov-lang button {
-    padding: 0 9px;
+    flex: 1;
+    padding: 0 4px;
   }
   .ov-select {
     gap: 7px;
@@ -713,6 +735,20 @@
   }
   .chart-head {
     min-height: 55px;
+  }
+  .chart-head:lang(en) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .chart-head:lang(en) h2 {
+    position: relative;
+  }
+  .chart-head:lang(en) .help-wrap {
+    position: static;
+  }
+  .chart-head:lang(en) [role='tooltip'] {
+    left: 0;
   }
   .chart-head h2 {
     font-size: 15px;
@@ -848,6 +884,10 @@
   display: block;
   margin-top: 8px;
 }
+.ov-tracks:lang(en) span {
+  font-family: inherit;
+  text-wrap: balance;
+}
 .ov-tracks code {
   font-size: 11px;
   color: var(--muted);
@@ -864,6 +904,11 @@
   }
   .ov-tracks {
     gap: 8px;
+  }
+}
+@media (min-width: 981px) {
+  .ov-tracks span {
+    padding-right: 21px;
   }
 }
 @media (max-width: 750px) {
@@ -933,6 +978,19 @@
   font-size: 10.5px;
   opacity: 0.72;
   font-weight: 450;
+}
+.aa-sort:lang(en) {
+  display: inline-grid;
+  column-gap: 5px;
+  row-gap: 2px;
+  text-align: left;
+}
+.aa-sort:lang(en) small {
+  grid-row: 2;
+}
+.aa-sort:lang(en) svg {
+  grid-column: 2;
+  grid-row: 1;
 }
 .aa-sort:hover {
   color: var(--ink);
@@ -1060,6 +1118,9 @@
   padding: 0 23px;
   margin-top: 0;
 }
+.ov-secondary .zone-panel {
+  padding-bottom: 20px;
+}
 .ov-secondary .scatter .dot code {
   font-size: 10px;
   opacity: 0.78;
@@ -1067,5 +1128,14 @@
 @media (max-width: 1020px) {
   .ov-secondary {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 680px) {
+  .aa-panel,
+  .ov-secondary > .panel {
+    padding-inline: 14px;
+  }
+  .ov-secondary .scatter .dot code {
+    max-width: min(23vw, 84px);
   }
 }
